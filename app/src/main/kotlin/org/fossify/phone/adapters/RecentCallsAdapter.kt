@@ -576,13 +576,25 @@ class RecentCallsAdapter(
                     )
                 }
 
-                itemRecentsSimImage.beVisibleIf(areMultipleSIMsAvailable && call.simID != -1)
                 itemRecentsSimId.beVisibleIf(areMultipleSIMsAvailable && call.simID != -1)
                 if (areMultipleSIMsAvailable && call.simID != -1) {
-                    val simColor = getAdjustedSimColor(call.simColor)
-                    itemRecentsSimImage.applyColorFilter(simColor)
-                    itemRecentsSimId.setTextColor(simColor.getContrastColor())
-                    itemRecentsSimId.text = call.simID.toString()
+                    itemRecentsSimId.text = "SIM ${call.simID}"
+                    val theme = root.context.theme
+                    val res = root.context.resources
+                    when (call.simID) {
+                        1 -> {
+                            itemRecentsSimId.setBackgroundResource(R.drawable.bg_pill_badge_sim1)
+                            itemRecentsSimId.setTextColor(res.getColor(R.color.sim_1_pill_text, theme))
+                        }
+                        2 -> {
+                            itemRecentsSimId.setBackgroundResource(R.drawable.bg_pill_badge_sim2)
+                            itemRecentsSimId.setTextColor(res.getColor(R.color.sim_2_pill_text, theme))
+                        }
+                        else -> {
+                            itemRecentsSimId.setBackgroundResource(R.drawable.bg_pill_badge_neutral)
+                            itemRecentsSimId.setTextColor(res.getColor(R.color.sim_neutral_pill_text, theme))
+                        }
+                    }
                 }
 
                 SimpleContactsHelper(root.context).loadContactImage(call.photoUri, itemRecentsImage, call.name)

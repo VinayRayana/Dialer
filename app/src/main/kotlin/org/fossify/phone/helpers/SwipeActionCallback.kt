@@ -1,4 +1,4 @@
-﻿package org.fossify.phone.helpers
+package org.fossify.phone.helpers
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -41,8 +41,8 @@ class SwipeActionCallback(
     private val callIcon: Drawable? = ContextCompat.getDrawable(context, R.drawable.ic_phone_vector)
     private val smsIcon: Drawable? = ContextCompat.getDrawable(context, R.drawable.ic_sms_vector)
 
-    private val callBgColor = Color.parseColor("#4CAF50") // Material Green
-    private val smsBgColor = Color.parseColor("#2196F3")  // Material Blue
+    private val callBgColor = Color.parseColor("#4EBA87") // Pastel Mint Green
+    private val smsBgColor = Color.parseColor("#64B5F6")  // Pastel Sky Blue
 
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var firedPosition: Int = RecyclerView.NO_POSITION
@@ -121,7 +121,7 @@ class SwipeActionCallback(
         } else {
             RectF(itemView.right + dX, itemView.top.toFloat(), itemView.right.toFloat(), itemView.bottom.toFloat())
         }
-        c.drawRect(bgRect, bgPaint)
+        c.drawRoundRect(bgRect, 28f, 28f, bgPaint)
 
         icon?.let { drawable ->
             val itemHeight = itemView.bottom - itemView.top
