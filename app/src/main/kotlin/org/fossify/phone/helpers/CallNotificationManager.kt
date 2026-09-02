@@ -6,11 +6,8 @@ import android.app.NotificationChannel
 import android.app.NotificationManager.IMPORTANCE_DEFAULT
 import android.app.NotificationManager.IMPORTANCE_HIGH
 import android.app.PendingIntent
-import android.app.Person
 import android.content.Context
 import android.content.Intent
-import android.graphics.drawable.Icon
-import android.os.Build
 import android.telecom.Call
 import android.widget.RemoteViews
 import org.fossify.commons.extensions.notificationManager
@@ -98,30 +95,12 @@ class CallNotificationManager(private val context: Context) {
                 .setSmallIcon(R.drawable.ic_phone_vector)
                 .setContentIntent(openAppPendingIntent)
                 .setCategory(Notification.CATEGORY_CALL)
+                .setCustomContentView(collapsedView)
+                .setCustomBigContentView(collapsedView)
+                .setCustomHeadsUpContentView(collapsedView)
                 .setOngoing(true)
                 .setUsesChronometer(callState == Call.STATE_ACTIVE)
                 .setChannelId(channelId)
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val personBuilder = Person.Builder().setName(callerName)
-                if (callContactAvatar != null) {
-                    val circularBmp = callContactAvatarHelper.getCircularBitmap(callContactAvatar)
-                    personBuilder.setIcon(Icon.createWithBitmap(circularBmp))
-                }
-                val person = personBuilder.build()
-
-                val callStyle = if (callState == Call.STATE_RINGING) {
-                    Notification.CallStyle.forIncomingCall(person, declinePendingIntent, acceptPendingIntent)
-                } else {
-                    Notification.CallStyle.forOngoingCall(person, declinePendingIntent)
-                }
-                builder.style = callStyle
-                builder.setColorized(true)
-            } else {
-                builder.setCustomContentView(collapsedView)
-                builder.setCustomBigContentView(collapsedView)
-                builder.setCustomHeadsUpContentView(collapsedView)
-            }
 
             if (isHighPriority) {
                 builder.setFullScreenIntent(openAppPendingIntent, true)
