@@ -18,4 +18,14 @@
     <!-- keep these 2 values in dp to avoid scaling -->
     <dimen name="dialpad_text_size">28dp</dimen>
     <dimen name="dialpad_letters_text_size">12dp</dimen>
+
+    <!-- Modern UI Design Tokens -->
+    <dimen name="card_corner_radius">16dp</dimen>
+    <dimen name="search_bar_corner_radius">28dp</dimen>
+    <dimen name="pill_corner_radius">16dp</dimen>
+    <dimen name="pill_badge_radius">8dp</dimen>
+    <dimen name="bottom_bar_height">64dp</dimen>
+    <dimen name="bottom_bar_pill_radius">16dp</dimen>
+    <dimen name="call_row_avatar_size">48dp</dimen>
+    <dimen name="contact_row_avatar_size">48dp</dimen>
 </resources>

@@ -1,7 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ripple_foreground">#33FFFFFF</color>
-    <color name="color_missed_call">@color/md_red_500_dark</color>
-    <color name="color_outgoing_call">@color/md_green_600</color>
-    <color name="color_incoming_call">@color/md_blue_600</color>
+
+    <!-- Curated Pastel Accent Palette -->
+    <color name="pastel_mint">#4EBA87</color>
+    <color name="pastel_mint_light">#7EDDB0</color>
+    <color name="pastel_blue">#64B5F6</color>
+    <color name="pastel_coral">#FF7582</color>
+    <color name="pastel_lavender">#B39DDB</color>
+    <color name="pastel_amber">#FFE082</color>
+
+    <!-- Semantic Call Colors -->
+    <color name="color_missed_call">@color/pastel_coral</color>
+    <color name="color_outgoing_call">@color/pastel_mint</color>
+    <color name="color_incoming_call">@color/pastel_blue</color>
+
+    <!-- Dark & Translucent Tonal Surfaces -->
+    <color name="dark_surface_base">#101216</color>
+    <color name="dark_surface_card">#181B22</color>
+    <color name="dark_surface_card_stroke">#1AFFFFFF</color>
+    <color name="dark_surface_chip">#222732</color>
+    <color name="dark_surface_chip_stroke">#26FFFFFF</color>
+    <color name="dark_surface_translucent">#222732</color>
+    <color name="dark_surface_translucent_high">#323846</color>
+
+    <!-- Text Tokens -->
+    <color name="text_primary_dark">#F1F3F4</color>
+    <color name="text_secondary_dark">#9AA0A6</color>
+
+    <!-- SIM Pill Badge Colors -->
+    <color name="sim_1_pill_bg">#264EBA87</color>
+    <color name="sim_1_pill_text">#7EDDB0</color>
+    <color name="sim_2_pill_bg">#26B39DDB</color>
+    <color name="sim_2_pill_text">#D1C4E9</color>
+    <color name="sim_neutral_pill_bg">#1AFFFFFF</color>
+    <color name="sim_neutral_pill_text">#E0E0E0</color>
 </resources>
