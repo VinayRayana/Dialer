@@ -101,7 +101,6 @@ class CallNotificationManager(private val context: Context) {
                 .setOngoing(true)
                 .setUsesChronometer(callState == Call.STATE_ACTIVE)
                 .setChannelId(channelId)
-                .setStyle(Notification.DecoratedCustomViewStyle())
 
             if (isHighPriority) {
                 builder.setFullScreenIntent(openAppPendingIntent, true)
