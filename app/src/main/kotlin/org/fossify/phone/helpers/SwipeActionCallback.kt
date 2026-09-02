@@ -121,6 +121,9 @@ class SwipeActionCallback(
         } else {
             RectF(itemView.right + dX, itemView.top.toFloat(), itemView.right.toFloat(), itemView.bottom.toFloat())
         }
+        c.save()
+        c.clipRect(bgRect)
+
         c.drawRoundRect(bgRect, 28f, 28f, bgPaint)
 
         icon?.let { drawable ->
@@ -141,13 +144,17 @@ class SwipeActionCallback(
                 iconLeft = iconRight - iconSize
             }
 
-            if ((swipingRight && dX > iconMargin) || (!swipingRight && abs(dX) > iconMargin)) {
+            val iconAlpha = ((abs(dX) - iconMargin) / iconSize.toFloat()).coerceIn(0f, 1f)
+            if (iconAlpha > 0f) {
                 drawable.mutate()
+                drawable.alpha = (iconAlpha * 255).toInt()
                 drawable.colorFilter = PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN)
                 drawable.setBounds(iconLeft, iconTop, iconRight, iconBottom)
                 drawable.draw(c)
             }
         }
+
+        c.restore()
 
         super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive)
     }
