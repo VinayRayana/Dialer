@@ -25,6 +25,9 @@ import kotlin.math.abs
  *
  * - Swipe RIGHT -> reveals green background + phone icon -> calls [onSwipeRight]
  * - Swipe LEFT  -> reveals blue background  + SMS icon   -> calls [onSwipeLeft]
+ *
+ * Crucially, rows SPRING BACK to position 0 instead of flying off-screen, preventing
+ * any stuck background artifacts when returning from a call.
  */
 class SwipeActionCallback(
     private val context: Context,
@@ -45,7 +48,9 @@ class SwipeActionCallback(
     private val smsBgColor = Color.parseColor("#64B5F6")  // Pastel Sky Blue
 
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private var firedPosition: Int = RecyclerView.NO_POSITION
+    private var swipedActionDirection: Int = 0
+    private var swipedActionPosition: Int = RecyclerView.NO_POSITION
+    private var hasVibrated: Boolean = false
 
     override fun getMovementFlags(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder): Int {
         val pos = viewHolder.bindingAdapterPosition
@@ -61,36 +66,19 @@ class SwipeActionCallback(
         target: RecyclerView.ViewHolder,
     ): Boolean = false
 
+    // Return Float.MAX_VALUE so ItemTouchHelper NEVER treats the gesture as a dismiss/fling off-screen.
+    // Instead, upon finger release, ItemTouchHelper will ALWAYS smoothly animate the row back to 0 (spring-back).
+    override fun getSwipeThreshold(viewHolder: RecyclerView.ViewHolder): Float = Float.MAX_VALUE
+
+    override fun getSwipeEscapeVelocity(defaultValue: Float): Float = Float.MAX_VALUE
+
+    override fun getSwipeVelocityThreshold(defaultValue: Float): Float = Float.MAX_VALUE
+
     override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
-        val position = viewHolder.bindingAdapterPosition
-        val itemView = viewHolder.itemView
-        val recyclerView = itemView.parent as? RecyclerView
-
-        getDefaultUIUtil().clearView(itemView)
-        itemView.translationX = 0f
-        itemView.alpha = 1f
-
-        if (position != RecyclerView.NO_POSITION) {
-            recyclerView?.post {
-                recyclerView.adapter?.notifyItemChanged(position)
-            }
-
-            recyclerView?.postDelayed({
-                if (direction == ItemTouchHelper.RIGHT) {
-                    onSwipeRight(position)
-                } else if (direction == ItemTouchHelper.LEFT) {
-                    onSwipeLeft(position)
-                }
-            }, 100)
-        }
-        firedPosition = RecyclerView.NO_POSITION
+        // Fallback in case ItemTouchHelper ever triggers onSwiped
+        getDefaultUIUtil().clearView(viewHolder.itemView)
+        viewHolder.itemView.translationX = 0f
     }
-
-    override fun getSwipeThreshold(viewHolder: RecyclerView.ViewHolder): Float = SWIPE_THRESHOLD
-
-    override fun getSwipeEscapeVelocity(defaultValue: Float): Float = defaultValue * 3f
-
-    override fun getSwipeVelocityThreshold(defaultValue: Float): Float = defaultValue * 0.5f
 
     override fun onChildDraw(
         c: Canvas,
@@ -111,11 +99,19 @@ class SwipeActionCallback(
         val itemWidth = itemView.width.toFloat()
         val swipeFraction = abs(dX) / if (itemWidth > 0) itemWidth else 1f
 
-        if (swipeFraction >= SWIPE_THRESHOLD && firedPosition != position && isCurrentlyActive) {
-            firedPosition = position
-            vibrate()
-        } else if (swipeFraction < SWIPE_THRESHOLD && firedPosition == position) {
-            firedPosition = RecyclerView.NO_POSITION
+        if (isCurrentlyActive) {
+            if (swipeFraction >= SWIPE_THRESHOLD) {
+                if (!hasVibrated) {
+                    hasVibrated = true
+                    vibrate()
+                }
+                swipedActionDirection = if (dX > 0) ItemTouchHelper.RIGHT else ItemTouchHelper.LEFT
+                swipedActionPosition = position
+            } else {
+                hasVibrated = false
+                swipedActionDirection = 0
+                swipedActionPosition = RecyclerView.NO_POSITION
+            }
         }
 
         val swipingRight = dX > 0
@@ -171,13 +167,25 @@ class SwipeActionCallback(
         getDefaultUIUtil().clearView(viewHolder.itemView)
         viewHolder.itemView.translationX = 0f
         viewHolder.itemView.alpha = 1f
-        val pos = viewHolder.bindingAdapterPosition
-        if (pos != RecyclerView.NO_POSITION) {
+
+        val actionToTrigger = swipedActionDirection
+        val posToTrigger = swipedActionPosition
+
+        // Reset state immediately
+        swipedActionDirection = 0
+        swipedActionPosition = RecyclerView.NO_POSITION
+        hasVibrated = false
+
+        if (actionToTrigger != 0 && posToTrigger != RecyclerView.NO_POSITION) {
+            // Trigger action now that the view has cleanly sprung back to 0
             recyclerView.post {
-                recyclerView.adapter?.notifyItemChanged(pos)
+                if (actionToTrigger == ItemTouchHelper.RIGHT) {
+                    onSwipeRight(posToTrigger)
+                } else if (actionToTrigger == ItemTouchHelper.LEFT) {
+                    onSwipeLeft(posToTrigger)
+                }
             }
         }
-        firedPosition = RecyclerView.NO_POSITION
     }
 
     @SuppressLint("MissingPermission")
