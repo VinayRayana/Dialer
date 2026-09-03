@@ -220,7 +220,7 @@ class RecentCallsAdapter(
                 layoutManager.onRestoreInstanceState(recyclerViewState)
             }
             for (i in 0 until recyclerView.childCount) {
-                val child = recyclerView.getChildAt(i)
+                val child = recyclerView.getChildAt(i) ?: continue
                 child.animate().cancel()
                 child.alpha = 1f
                 child.translationX = 0f
@@ -494,6 +494,9 @@ class RecentCallsAdapter(
         ) { _, _ ->
             binding.apply {
                 root.setupViewBackground(activity)
+                root.animate().cancel()
+                root.alpha = 1f
+                root.translationX = 0f
 
                 val currentFontSize = fontSize
                 itemRecentsHolder.isSelected = selectedKeys.contains(call.id)
