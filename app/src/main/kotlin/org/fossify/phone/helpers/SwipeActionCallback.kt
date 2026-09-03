@@ -63,18 +63,25 @@ class SwipeActionCallback(
 
     override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
         val position = viewHolder.bindingAdapterPosition
-        viewHolder.itemView.translationX = 0f
-        viewHolder.itemView.alpha = 1f
+        val itemView = viewHolder.itemView
+        val recyclerView = itemView.parent as? RecyclerView
+
+        getDefaultUIUtil().clearView(itemView)
+        itemView.translationX = 0f
+        itemView.alpha = 1f
 
         if (position != RecyclerView.NO_POSITION) {
-            val recyclerView = viewHolder.itemView.parent as? RecyclerView
-            recyclerView?.adapter?.notifyItemChanged(position)
-
-            if (direction == ItemTouchHelper.RIGHT) {
-                onSwipeRight(position)
-            } else if (direction == ItemTouchHelper.LEFT) {
-                onSwipeLeft(position)
+            recyclerView?.post {
+                recyclerView.adapter?.notifyItemChanged(position)
             }
+
+            recyclerView?.postDelayed({
+                if (direction == ItemTouchHelper.RIGHT) {
+                    onSwipeRight(position)
+                } else if (direction == ItemTouchHelper.LEFT) {
+                    onSwipeLeft(position)
+                }
+            }, 100)
         }
         firedPosition = RecyclerView.NO_POSITION
     }
@@ -94,7 +101,7 @@ class SwipeActionCallback(
         actionState: Int,
         isCurrentlyActive: Boolean,
     ) {
-        if (actionState != ItemTouchHelper.ACTION_STATE_SWIPE) {
+        if (actionState != ItemTouchHelper.ACTION_STATE_SWIPE || abs(dX) <= 1f) {
             super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive)
             return
         }
@@ -161,8 +168,15 @@ class SwipeActionCallback(
 
     override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
         super.clearView(recyclerView, viewHolder)
+        getDefaultUIUtil().clearView(viewHolder.itemView)
         viewHolder.itemView.translationX = 0f
         viewHolder.itemView.alpha = 1f
+        val pos = viewHolder.bindingAdapterPosition
+        if (pos != RecyclerView.NO_POSITION) {
+            recyclerView.post {
+                recyclerView.adapter?.notifyItemChanged(pos)
+            }
+        }
         firedPosition = RecyclerView.NO_POSITION
     }
 
