@@ -26,8 +26,8 @@ import kotlin.math.abs
  * - Swipe RIGHT -> reveals green background + phone icon -> calls [onSwipeRight]
  * - Swipe LEFT  -> reveals blue background  + SMS icon   -> calls [onSwipeLeft]
  *
- * Crucially, rows SPRING BACK to position 0 instead of flying off-screen, preventing
- * any stuck background artifacts when returning from a call.
+ * Upon release past threshold, the card animates sliding away and disappearing (fading out),
+ * triggers the action, and after a short cooldown smoothly reappears in its original pristine state.
  */
 class SwipeActionCallback(
     private val context: Context,
@@ -66,8 +66,6 @@ class SwipeActionCallback(
         target: RecyclerView.ViewHolder,
     ): Boolean = false
 
-    // Return Float.MAX_VALUE so ItemTouchHelper NEVER treats the gesture as a dismiss/fling off-screen.
-    // Instead, upon finger release, ItemTouchHelper will ALWAYS smoothly animate the row back to 0 (spring-back).
     override fun getSwipeThreshold(viewHolder: RecyclerView.ViewHolder): Float = Float.MAX_VALUE
 
     override fun getSwipeEscapeVelocity(defaultValue: Float): Float = Float.MAX_VALUE
@@ -75,7 +73,6 @@ class SwipeActionCallback(
     override fun getSwipeVelocityThreshold(defaultValue: Float): Float = Float.MAX_VALUE
 
     override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
-        // Fallback in case ItemTouchHelper ever triggers onSwiped
         getDefaultUIUtil().clearView(viewHolder.itemView)
         viewHolder.itemView.translationX = 0f
     }
@@ -170,13 +167,11 @@ class SwipeActionCallback(
         val posToTrigger = swipedActionPosition
         val itemView = viewHolder.itemView
 
-        // Reset tracking state immediately
         swipedActionDirection = 0
         swipedActionPosition = RecyclerView.NO_POSITION
         hasVibrated = false
 
         if (actionToTrigger != 0 && posToTrigger != RecyclerView.NO_POSITION) {
-            // Animate card smoothly sliding off and disappearing (fading out)
             val targetX = if (actionToTrigger == ItemTouchHelper.RIGHT) {
                 itemView.width.toFloat().coerceAtLeast(600f)
             } else {
@@ -188,7 +183,6 @@ class SwipeActionCallback(
                 .alpha(0f)
                 .setDuration(200)
                 .withEndAction {
-                    // Trigger the call or SMS action once disappeared
                     recyclerView.post {
                         if (actionToTrigger == ItemTouchHelper.RIGHT) {
                             onSwipeRight(posToTrigger)
@@ -197,7 +191,6 @@ class SwipeActionCallback(
                         }
                     }
 
-                    // Cooldown: after 600ms, reset to 0 and fade back in to original state
                     itemView.postDelayed({
                         itemView.animate().cancel()
                         itemView.translationX = 0f
@@ -213,10 +206,6 @@ class SwipeActionCallback(
                 }
                 .start()
         } else {
-            // Cancelled drag: reset to original position
-            itemView.animate().cancel()
-            itemView.translationX = 0f
-            itemView.alpha = 1f
         }
     }
 
