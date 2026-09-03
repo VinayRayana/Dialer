@@ -185,6 +185,10 @@ class RecentCallsAdapter(
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+        holder.itemView.animate().cancel()
+        holder.itemView.translationX = 0f
+        holder.itemView.alpha = 1f
+
         val callRecord = currentList[position]
         when (holder) {
             is RecentCallDateViewHolder -> holder.bind(callRecord as CallLogItem.Date)
@@ -196,6 +200,9 @@ class RecentCallsAdapter(
 
     override fun onViewRecycled(holder: ViewHolder) {
         super.onViewRecycled(holder)
+        holder.itemView.animate().cancel()
+        holder.itemView.translationX = 0f
+        holder.itemView.alpha = 1f
         if (!activity.isDestroyed && !activity.isFinishing) {
             if (holder is RecentCallViewHolder) {
                 Glide.with(activity).clear(holder.binding.itemRecentsImage)

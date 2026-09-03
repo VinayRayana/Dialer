@@ -165,26 +165,58 @@ class SwipeActionCallback(
     override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
         super.clearView(recyclerView, viewHolder)
         getDefaultUIUtil().clearView(viewHolder.itemView)
-        viewHolder.itemView.translationX = 0f
-        viewHolder.itemView.alpha = 1f
 
         val actionToTrigger = swipedActionDirection
         val posToTrigger = swipedActionPosition
+        val itemView = viewHolder.itemView
 
-        // Reset state immediately
+        // Reset tracking state immediately
         swipedActionDirection = 0
         swipedActionPosition = RecyclerView.NO_POSITION
         hasVibrated = false
 
         if (actionToTrigger != 0 && posToTrigger != RecyclerView.NO_POSITION) {
-            // Trigger action now that the view has cleanly sprung back to 0
-            recyclerView.post {
-                if (actionToTrigger == ItemTouchHelper.RIGHT) {
-                    onSwipeRight(posToTrigger)
-                } else if (actionToTrigger == ItemTouchHelper.LEFT) {
-                    onSwipeLeft(posToTrigger)
-                }
+            // Animate card smoothly sliding off and disappearing (fading out)
+            val targetX = if (actionToTrigger == ItemTouchHelper.RIGHT) {
+                itemView.width.toFloat().coerceAtLeast(600f)
+            } else {
+                -itemView.width.toFloat().coerceAtLeast(600f)
             }
+
+            itemView.animate()
+                .translationX(targetX)
+                .alpha(0f)
+                .setDuration(200)
+                .withEndAction {
+                    // Trigger the call or SMS action once disappeared
+                    recyclerView.post {
+                        if (actionToTrigger == ItemTouchHelper.RIGHT) {
+                            onSwipeRight(posToTrigger)
+                        } else if (actionToTrigger == ItemTouchHelper.LEFT) {
+                            onSwipeLeft(posToTrigger)
+                        }
+                    }
+
+                    // Cooldown: after 600ms, reset to 0 and fade back in to original state
+                    itemView.postDelayed({
+                        itemView.animate().cancel()
+                        itemView.translationX = 0f
+                        itemView.alpha = 0f
+                        recyclerView.post {
+                            recyclerView.adapter?.notifyItemChanged(posToTrigger)
+                        }
+                        itemView.animate()
+                            .alpha(1f)
+                            .setDuration(250)
+                            .start()
+                    }, 600)
+                }
+                .start()
+        } else {
+            // Cancelled drag: reset to original position
+            itemView.animate().cancel()
+            itemView.translationX = 0f
+            itemView.alpha = 1f
         }
     }
 
