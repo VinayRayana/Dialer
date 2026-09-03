@@ -26,12 +26,6 @@ import kotlin.math.abs
  *
  * - Swipe RIGHT -> reveals green background + phone icon -> calls [onSwipeRight]
  * - Swipe LEFT  -> reveals blue background  + SMS icon   -> calls [onSwipeLeft]
- *
- * When the user swipes past threshold and releases:
- * 1. The card smoothly continues sliding off-screen to the right (disappearing).
- * 2. As soon as it leaves the screen, the call/SMS action triggers.
- * 3. After a brief cooldown (or on returning from the call), the card is reset to its
- *    original resting position and smoothly fades back in with 100% opacity.
  */
 class SwipeActionCallback(
     private val context: Context,
@@ -45,6 +39,8 @@ class SwipeActionCallback(
         private const val ICON_SCALE = 0.4f
 
         @Volatile
+        var activeSwipingViewHolder: RecyclerView.ViewHolder? = null
+        @Volatile
         private var pendingReappearView: View? = null
         @Volatile
         private var pendingReappearAdapter: RecyclerView.Adapter<*>? = null
@@ -52,6 +48,7 @@ class SwipeActionCallback(
         private var pendingReappearPosition: Int = RecyclerView.NO_POSITION
 
         fun resetPendingSwipeState() {
+            activeSwipingViewHolder = null
             val view = pendingReappearView
             val adapter = pendingReappearAdapter
             val pos = pendingReappearPosition
@@ -107,12 +104,20 @@ class SwipeActionCallback(
         animateDy: Float,
     ): Long = 200L
 
+    override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
+        super.onSelectedChanged(viewHolder, actionState)
+        if (actionState == ItemTouchHelper.ACTION_STATE_SWIPE) {
+            activeSwipingViewHolder = viewHolder
+        }
+    }
+
     override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
+        activeSwipingViewHolder = null
         val position = viewHolder.bindingAdapterPosition
         val itemView = viewHolder.itemView
         val recyclerView = itemView.parent as? RecyclerView
 
-        // 1. Immediately hide the card and reset translationX so no green canvas remains
+        // Immediately hide the card and reset translationX so no green canvas remains
         itemView.animate().cancel()
         itemView.alpha = 0f
         itemView.translationX = 0f
@@ -125,14 +130,14 @@ class SwipeActionCallback(
             pendingReappearPosition = position
             pendingReappearAdapter = recyclerView?.adapter
 
-            // 2. Trigger the call or SMS intent now that card has disappeared
+            // Trigger call or SMS
             if (direction == ItemTouchHelper.RIGHT) {
                 onSwipeRight(position)
             } else if (direction == ItemTouchHelper.LEFT) {
                 onSwipeLeft(position)
             }
 
-            // 3. Cooldown: after 600ms, smoothly fade the card back in to 100% opacity
+            // Cooldown: after 600ms, smoothly fade back in
             itemView.postDelayed({
                 if (pendingReappearView === itemView) {
                     itemView.translationX = 0f
@@ -165,7 +170,7 @@ class SwipeActionCallback(
         actionState: Int,
         isCurrentlyActive: Boolean,
     ) {
-        if (actionState != ItemTouchHelper.ACTION_STATE_SWIPE || abs(dX) <= 1f) {
+        if (actionState != ItemTouchHelper.ACTION_STATE_SWIPE || abs(dX) <= 1f || viewHolder !== activeSwipingViewHolder) {
             super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive)
             return
         }
@@ -236,7 +241,10 @@ class SwipeActionCallback(
         super.clearView(recyclerView, viewHolder)
         getDefaultUIUtil().clearView(viewHolder.itemView)
 
-        // If the view was cancelled without being swiped, reset it cleanly
+        if (activeSwipingViewHolder === viewHolder) {
+            activeSwipingViewHolder = null
+        }
+
         if (pendingReappearView !== viewHolder.itemView) {
             viewHolder.itemView.animate().cancel()
             viewHolder.itemView.translationX = 0f

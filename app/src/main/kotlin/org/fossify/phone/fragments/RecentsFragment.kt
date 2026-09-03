@@ -1,4 +1,4 @@
-﻿package org.fossify.phone.fragments
+package org.fossify.phone.fragments
 
 import android.content.Context
 import android.util.AttributeSet
@@ -78,6 +78,7 @@ class RecentsFragment(
     }
 
     override fun refreshItems(invalidate: Boolean, callback: (() -> Unit)?) {
+        SwipeActionCallback.resetPendingSwipeState()
         if (invalidate) {
             allRecentCalls = emptyList()
         }
