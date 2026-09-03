@@ -62,7 +62,6 @@ import org.fossify.phone.extensions.startAddContactIntent
 import org.fossify.phone.extensions.startCallWithConfirmationCheck
 import org.fossify.phone.extensions.startContactDetailsIntent
 import org.fossify.phone.helpers.RecentsHelper
-import org.fossify.phone.helpers.SwipeActionCallback
 import org.fossify.phone.interfaces.RefreshItemsListener
 import org.fossify.phone.models.CallLogItem
 import org.fossify.phone.models.RecentCall
@@ -186,6 +185,11 @@ class RecentCallsAdapter(
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+        holder.itemView.animate().cancel()
+        holder.itemView.alpha = 1f
+        holder.itemView.translationX = 0f
+        holder.itemView.translationY = 0f
+
         val callRecord = currentList[position]
         when (holder) {
             is RecentCallDateViewHolder -> holder.bind(callRecord as CallLogItem.Date)
@@ -197,6 +201,10 @@ class RecentCallsAdapter(
 
     override fun onViewRecycled(holder: ViewHolder) {
         super.onViewRecycled(holder)
+        holder.itemView.animate().cancel()
+        holder.itemView.alpha = 1f
+        holder.itemView.translationX = 0f
+        holder.itemView.translationY = 0f
         if (!activity.isDestroyed && !activity.isFinishing) {
             if (holder is RecentCallViewHolder) {
                 Glide.with(activity).clear(holder.binding.itemRecentsImage)
@@ -205,10 +213,18 @@ class RecentCallsAdapter(
     }
 
     override fun submitList(list: List<CallLogItem>?) {
-        val layoutManager = recyclerView.layoutManager!!
-        val recyclerViewState = layoutManager.onSaveInstanceState()
+        val layoutManager = recyclerView.layoutManager
+        val recyclerViewState = layoutManager?.onSaveInstanceState()
         super.submitList(list) {
-            layoutManager.onRestoreInstanceState(recyclerViewState)
+            if (layoutManager != null && recyclerViewState != null) {
+                layoutManager.onRestoreInstanceState(recyclerViewState)
+            }
+            for (i in 0 until recyclerView.childCount) {
+                val child = recyclerView.getChildAt(i)
+                child.animate().cancel()
+                child.alpha = 1f
+                child.translationX = 0f
+            }
         }
     }
 
@@ -347,7 +363,6 @@ class RecentCallsAdapter(
 
     @SuppressLint("NotifyDataSetChanged")
     fun updateItems(newItems: List<CallLogItem>, highlightText: String = "") {
-        SwipeActionCallback.resetPendingSwipeState()
         if (textToHighlight != highlightText) {
             textToHighlight = highlightText
             submitList(newItems) {

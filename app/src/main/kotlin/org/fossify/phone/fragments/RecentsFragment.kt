@@ -79,6 +79,12 @@ class RecentsFragment(
 
     override fun refreshItems(invalidate: Boolean, callback: (() -> Unit)?) {
         SwipeActionCallback.resetPendingSwipeState()
+        for (i in 0 until binding.recentsList.childCount) {
+            val child = binding.recentsList.getChildAt(i)
+            child.animate().cancel()
+            child.alpha = 1f
+            child.translationX = 0f
+        }
         if (invalidate) {
             allRecentCalls = emptyList()
         }
