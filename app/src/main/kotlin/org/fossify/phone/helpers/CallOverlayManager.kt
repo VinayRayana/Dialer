@@ -120,7 +120,6 @@ class CallOverlayManager(private val context: Context) : CallManagerListener {
         }
     }
 
-    private fun bindCallData(binding: LayoutCallOverlayBinding, call: Call, state: Int) {
     private fun bindCallData(binding: LayoutCallOverlayBinding, call: Call, state: Int?) {
         getCallContact(context.applicationContext, call) { contact ->
             mainHandler.post {
