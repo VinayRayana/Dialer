@@ -37,11 +37,15 @@ import org.fossify.phone.extensions.*
 import org.fossify.phone.helpers.*
 import org.fossify.phone.models.AudioRoute
 import org.fossify.phone.models.CallContact
+import org.fossify.phone.models.Events
+import org.greenrobot.eventbus.EventBus
 import kotlin.math.max
 import kotlin.math.min
 
 class CallActivity : SimpleActivity() {
     companion object {
+        var isActivityVisible = false
+
         fun getStartIntent(context: Context): Intent {
             val openAppIntent = Intent(context, CallActivity::class.java)
             openAppIntent.flags = Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT or Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
@@ -95,7 +99,15 @@ class CallActivity : SimpleActivity() {
 
     override fun onResume() {
         super.onResume()
+        isActivityVisible = true
+        EventBus.getDefault().post(Events.CallActivityResumed)
         updateState()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        isActivityVisible = false
+        EventBus.getDefault().post(Events.CallActivityPaused)
     }
 
     override fun onDestroy() {

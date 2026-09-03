@@ -28,4 +28,5 @@
     <dimen name="bottom_bar_pill_radius">16dp</dimen>
     <dimen name="call_row_avatar_size">48dp</dimen>
     <dimen name="contact_row_avatar_size">48dp</dimen>
+    <dimen name="overlay_top_margin">36dp</dimen>
 </resources>
