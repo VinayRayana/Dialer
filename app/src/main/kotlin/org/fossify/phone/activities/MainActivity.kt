@@ -42,6 +42,7 @@ import org.fossify.phone.fragments.MyViewPagerFragment
 import org.fossify.phone.fragments.RecentsFragment
 import org.fossify.phone.helpers.OPEN_DIAL_PAD_AT_LAUNCH
 import org.fossify.phone.helpers.RecentsHelper
+import org.fossify.phone.helpers.SwipeActionCallback
 import org.fossify.phone.helpers.tabsList
 import org.fossify.phone.models.Events
 import org.greenrobot.eventbus.EventBus
@@ -121,6 +122,7 @@ class MainActivity : SimpleActivity() {
 
         updateTextColors(binding.mainHolder)
         setupTabColors()
+        SwipeActionCallback.resetPendingSwipeState()
 
         getAllFragments().forEach {
             it?.setupColors(getProperTextColor(), getProperPrimaryColor(), getProperPrimaryColor())
@@ -636,6 +638,7 @@ class MainActivity : SimpleActivity() {
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     fun refreshCallLog(event: Events.RefreshCallLog) {
+        SwipeActionCallback.resetPendingSwipeState()
         getRecentsFragment()?.refreshItems()
     }
 }

@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.view.View
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
@@ -20,14 +21,17 @@ import org.fossify.phone.R
 import kotlin.math.abs
 
 /**
- * A reusable [ItemTouchHelper.SimpleCallback] providing Samsung-style swipe-to-call and
+ * A reusable [ItemTouchHelper.SimpleCallback] providing swipe-to-call and
  * swipe-to-SMS gestures on RecyclerView rows.
  *
  * - Swipe RIGHT -> reveals green background + phone icon -> calls [onSwipeRight]
  * - Swipe LEFT  -> reveals blue background  + SMS icon   -> calls [onSwipeLeft]
  *
- * Upon release past threshold, the card animates sliding away and disappearing (fading out),
- * triggers the action, and after a short cooldown smoothly reappears in its original pristine state.
+ * When the user swipes past threshold and releases:
+ * 1. The card smoothly continues sliding off-screen to the right (disappearing).
+ * 2. As soon as it leaves the screen, the call/SMS action triggers.
+ * 3. After a brief cooldown (or on returning from the call), the card is reset to its
+ *    original resting position and smoothly fades back in with 100% opacity.
  */
 class SwipeActionCallback(
     private val context: Context,
@@ -39,6 +43,32 @@ class SwipeActionCallback(
     companion object {
         private const val SWIPE_THRESHOLD = 0.35f
         private const val ICON_SCALE = 0.4f
+
+        @Volatile
+        private var pendingReappearView: View? = null
+        @Volatile
+        private var pendingReappearAdapter: RecyclerView.Adapter<*>? = null
+        @Volatile
+        private var pendingReappearPosition: Int = RecyclerView.NO_POSITION
+
+        fun resetPendingSwipeState() {
+            val view = pendingReappearView
+            val adapter = pendingReappearAdapter
+            val pos = pendingReappearPosition
+
+            pendingReappearView = null
+            pendingReappearAdapter = null
+            pendingReappearPosition = RecyclerView.NO_POSITION
+
+            view?.apply {
+                animate().cancel()
+                translationX = 0f
+                alpha = 1f
+            }
+            if (pos != RecyclerView.NO_POSITION) {
+                adapter?.notifyItemChanged(pos)
+            }
+        }
     }
 
     private val callIcon: Drawable? = ContextCompat.getDrawable(context, R.drawable.ic_phone_vector)
@@ -48,9 +78,7 @@ class SwipeActionCallback(
     private val smsBgColor = Color.parseColor("#64B5F6")  // Pastel Sky Blue
 
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private var swipedActionDirection: Int = 0
-    private var swipedActionPosition: Int = RecyclerView.NO_POSITION
-    private var hasVibrated: Boolean = false
+    private var firedPosition: Int = RecyclerView.NO_POSITION
 
     override fun getMovementFlags(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder): Int {
         val pos = viewHolder.bindingAdapterPosition
@@ -66,15 +94,66 @@ class SwipeActionCallback(
         target: RecyclerView.ViewHolder,
     ): Boolean = false
 
-    override fun getSwipeThreshold(viewHolder: RecyclerView.ViewHolder): Float = Float.MAX_VALUE
+    override fun getSwipeThreshold(viewHolder: RecyclerView.ViewHolder): Float = SWIPE_THRESHOLD
 
-    override fun getSwipeEscapeVelocity(defaultValue: Float): Float = Float.MAX_VALUE
+    override fun getSwipeEscapeVelocity(defaultValue: Float): Float = defaultValue * 2f
 
-    override fun getSwipeVelocityThreshold(defaultValue: Float): Float = Float.MAX_VALUE
+    override fun getSwipeVelocityThreshold(defaultValue: Float): Float = defaultValue
+
+    override fun getAnimationDuration(
+        recyclerView: RecyclerView,
+        animationType: Int,
+        animateDx: Float,
+        animateDy: Float,
+    ): Long = 200L
 
     override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
-        getDefaultUIUtil().clearView(viewHolder.itemView)
-        viewHolder.itemView.translationX = 0f
+        val position = viewHolder.bindingAdapterPosition
+        val itemView = viewHolder.itemView
+        val recyclerView = itemView.parent as? RecyclerView
+
+        // 1. Immediately hide the card and reset translationX so no green canvas remains
+        itemView.animate().cancel()
+        itemView.alpha = 0f
+        itemView.translationX = 0f
+        getDefaultUIUtil().clearView(itemView)
+
+        firedPosition = RecyclerView.NO_POSITION
+
+        if (position != RecyclerView.NO_POSITION) {
+            pendingReappearView = itemView
+            pendingReappearPosition = position
+            pendingReappearAdapter = recyclerView?.adapter
+
+            // 2. Trigger the call or SMS intent now that card has disappeared
+            if (direction == ItemTouchHelper.RIGHT) {
+                onSwipeRight(position)
+            } else if (direction == ItemTouchHelper.LEFT) {
+                onSwipeLeft(position)
+            }
+
+            // 3. Cooldown: after 600ms, smoothly fade the card back in to 100% opacity
+            itemView.postDelayed({
+                if (pendingReappearView === itemView) {
+                    itemView.translationX = 0f
+                    itemView.animate().cancel()
+                    itemView.animate()
+                        .alpha(1f)
+                        .setDuration(250)
+                        .withEndAction {
+                            itemView.alpha = 1f
+                            itemView.translationX = 0f
+                            recyclerView?.adapter?.notifyItemChanged(position)
+                            if (pendingReappearView === itemView) {
+                                pendingReappearView = null
+                                pendingReappearAdapter = null
+                                pendingReappearPosition = RecyclerView.NO_POSITION
+                            }
+                        }
+                        .start()
+                }
+            }, 600)
+        }
     }
 
     override fun onChildDraw(
@@ -97,17 +176,11 @@ class SwipeActionCallback(
         val swipeFraction = abs(dX) / if (itemWidth > 0) itemWidth else 1f
 
         if (isCurrentlyActive) {
-            if (swipeFraction >= SWIPE_THRESHOLD) {
-                if (!hasVibrated) {
-                    hasVibrated = true
-                    vibrate()
-                }
-                swipedActionDirection = if (dX > 0) ItemTouchHelper.RIGHT else ItemTouchHelper.LEFT
-                swipedActionPosition = position
-            } else {
-                hasVibrated = false
-                swipedActionDirection = 0
-                swipedActionPosition = RecyclerView.NO_POSITION
+            if (swipeFraction >= SWIPE_THRESHOLD && firedPosition != position) {
+                firedPosition = position
+                vibrate()
+            } else if (swipeFraction < SWIPE_THRESHOLD && firedPosition == position) {
+                firedPosition = RecyclerView.NO_POSITION
             }
         }
 
@@ -163,50 +236,13 @@ class SwipeActionCallback(
         super.clearView(recyclerView, viewHolder)
         getDefaultUIUtil().clearView(viewHolder.itemView)
 
-        val actionToTrigger = swipedActionDirection
-        val posToTrigger = swipedActionPosition
-        val itemView = viewHolder.itemView
-
-        swipedActionDirection = 0
-        swipedActionPosition = RecyclerView.NO_POSITION
-        hasVibrated = false
-
-        if (actionToTrigger != 0 && posToTrigger != RecyclerView.NO_POSITION) {
-            val targetX = if (actionToTrigger == ItemTouchHelper.RIGHT) {
-                itemView.width.toFloat().coerceAtLeast(600f)
-            } else {
-                -itemView.width.toFloat().coerceAtLeast(600f)
-            }
-
-            itemView.animate()
-                .translationX(targetX)
-                .alpha(0f)
-                .setDuration(200)
-                .withEndAction {
-                    recyclerView.post {
-                        if (actionToTrigger == ItemTouchHelper.RIGHT) {
-                            onSwipeRight(posToTrigger)
-                        } else if (actionToTrigger == ItemTouchHelper.LEFT) {
-                            onSwipeLeft(posToTrigger)
-                        }
-                    }
-
-                    itemView.postDelayed({
-                        itemView.animate().cancel()
-                        itemView.translationX = 0f
-                        itemView.alpha = 0f
-                        recyclerView.post {
-                            recyclerView.adapter?.notifyItemChanged(posToTrigger)
-                        }
-                        itemView.animate()
-                            .alpha(1f)
-                            .setDuration(250)
-                            .start()
-                    }, 600)
-                }
-                .start()
-        } else {
+        // If the view was cancelled without being swiped, reset it cleanly
+        if (pendingReappearView !== viewHolder.itemView) {
+            viewHolder.itemView.animate().cancel()
+            viewHolder.itemView.translationX = 0f
+            viewHolder.itemView.alpha = 1f
         }
+        firedPosition = RecyclerView.NO_POSITION
     }
 
     @SuppressLint("MissingPermission")
