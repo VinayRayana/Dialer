@@ -2,34 +2,9 @@
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
     android:color="@color/ripple_pastel_mint">
     <item>
-        <layer-list>
-            <!-- Top-weighted specular glass edge -->
-            <item>
-                <shape android:shape="rectangle">
-                    <gradient
-                        android:angle="270"
-                        android:centerColor="#16FFFFFF"
-                        android:endColor="#0AFFFFFF"
-                        android:startColor="#33FFFFFF"
-                        android:type="linear" />
-                    <corners android:radius="22dp" />
-                </shape>
-            </item>
-            <!-- Tactile frosted matte key core -->
-            <item
-                android:bottom="1dp"
-                android:left="1dp"
-                android:right="1dp"
-                android:top="1dp">
-                <shape android:shape="rectangle">
-                    <gradient
-                        android:angle="270"
-                        android:endColor="#F0141822"
-                        android:startColor="#F51E2432"
-                        android:type="linear" />
-                    <corners android:radius="21dp" />
-                </shape>
-            </item>
-        </layer-list>
+        <shape android:shape="rectangle">
+            <solid android:color="#161A24" />
+            <corners android:radius="22dp" />
+        </shape>
     </item>
 </ripple>

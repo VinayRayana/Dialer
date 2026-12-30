@@ -1,34 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="#40FFFFFF">
+    android:color="#33FFFFFF">
     <item>
-        <layer-list>
-            <!-- Soft specular edge -->
-            <item>
-                <shape android:shape="rectangle">
-                    <gradient
-                        android:angle="270"
-                        android:endColor="#4067D5A4"
-                        android:startColor="#99B8F5DA"
-                        android:type="linear" />
-                    <corners android:radius="20dp" />
-                </shape>
-            </item>
-            <!-- Luminous matte pastel mint core -->
-            <item
-                android:bottom="1.2dp"
-                android:left="1.2dp"
-                android:right="1.2dp"
-                android:top="1.2dp">
-                <shape android:shape="rectangle">
-                    <gradient
-                        android:angle="270"
-                        android:endColor="@color/pastel_mint_deep"
-                        android:startColor="@color/pastel_mint"
-                        android:type="linear" />
-                    <corners android:radius="19dp" />
-                </shape>
-            </item>
-        </layer-list>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:endColor="@color/pastel_mint_deep"
+                android:startColor="@color/pastel_mint"
+                android:type="linear" />
+            <corners android:radius="20dp" />
+        </shape>
     </item>
 </ripple>

@@ -97,8 +97,11 @@ class Config(context: Context) : BaseConfig(context) {
     }
 
     var showTabs: Int
-        get() = prefs.getInt(SHOW_TABS, ALL_TABS_MASK)
-        set(showTabs) = prefs.edit().putInt(SHOW_TABS, showTabs).apply()
+        get() {
+            val stored = prefs.getInt(SHOW_TABS, ALL_TABS_MASK) and ALL_TABS_MASK
+            return if (stored == 0) ALL_TABS_MASK else stored
+        }
+        set(showTabs) = prefs.edit().putInt(SHOW_TABS, showTabs and ALL_TABS_MASK).apply()
 
     var groupSubsequentCalls: Boolean
         get() = prefs.getBoolean(GROUP_SUBSEQUENT_CALLS, true)

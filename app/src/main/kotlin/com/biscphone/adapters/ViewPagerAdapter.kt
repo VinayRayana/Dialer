@@ -5,7 +5,6 @@ import android.view.ViewGroup
 import androidx.viewpager.widget.PagerAdapter
 import com.biscphone.commons.helpers.TAB_CALL_HISTORY
 import com.biscphone.commons.helpers.TAB_CONTACTS
-import com.biscphone.commons.helpers.TAB_FAVORITES
 import com.biscphone.R
 import com.biscphone.activities.SimpleActivity
 import com.biscphone.extensions.config
@@ -39,10 +38,6 @@ class ViewPagerAdapter(val activity: SimpleActivity) : PagerAdapter() {
         val fragments = arrayListOf<Int>()
         if (showTabs and TAB_CONTACTS > 0) {
             fragments.add(R.layout.fragment_contacts)
-        }
-
-        if (showTabs and TAB_FAVORITES > 0) {
-            fragments.add(R.layout.fragment_favorites)
         }
 
         if (showTabs and TAB_CALL_HISTORY > 0) {

@@ -2,30 +2,8 @@
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
     android:color="@color/ripple_pastel_mint">
     <item>
-        <layer-list>
-            <item>
-                <shape android:shape="oval">
-                    <gradient
-                        android:angle="270"
-                        android:centerColor="#1AFFFFFF"
-                        android:endColor="#0AFFFFFF"
-                        android:startColor="#38FFFFFF"
-                        android:type="linear" />
-                </shape>
-            </item>
-            <item
-                android:bottom="1dp"
-                android:left="1dp"
-                android:right="1dp"
-                android:top="1dp">
-                <shape android:shape="oval">
-                    <gradient
-                        android:angle="270"
-                        android:endColor="#E6151923"
-                        android:startColor="#F0202636"
-                        android:type="linear" />
-                </shape>
-            </item>
-        </layer-list>
+        <shape android:shape="oval">
+            <solid android:color="#1A1F2B" />
+        </shape>
     </item>
 </ripple>

@@ -32,6 +32,7 @@ class SwipeActionCallback(
     private val onSwipeRight: (position: Int) -> Unit,
     private val onSwipeLeft: (position: Int) -> Unit,
     private val isItemSwipeable: (position: Int) -> Boolean = { true },
+    private val isViewHolderSwipeable: ((RecyclerView.ViewHolder) -> Boolean)? = null,
 ) : ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT) {
 
     companion object {
@@ -83,6 +84,9 @@ class SwipeActionCallback(
         if (pos == RecyclerView.NO_POSITION || !isItemSwipeable(pos)) {
             return 0
         }
+        if (isViewHolderSwipeable != null && !isViewHolderSwipeable.invoke(viewHolder)) {
+            return 0
+        }
         return makeMovementFlags(0, ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT)
     }
 
@@ -126,10 +130,12 @@ class SwipeActionCallback(
 
         firedPosition = RecyclerView.NO_POSITION
 
+        val targetAdapter = viewHolder.bindingAdapter ?: recyclerView?.adapter
+
         if (position != RecyclerView.NO_POSITION) {
             pendingReappearView = itemView
             pendingReappearPosition = position
-            pendingReappearAdapter = recyclerView?.adapter
+            pendingReappearAdapter = targetAdapter
 
             // Trigger call or SMS
             if (direction == ItemTouchHelper.RIGHT) {
@@ -149,7 +155,7 @@ class SwipeActionCallback(
                         .withEndAction {
                             itemView.alpha = 1f
                             itemView.translationX = 0f
-                            recyclerView?.adapter?.notifyItemChanged(position)
+                            targetAdapter?.notifyItemChanged(position)
                             if (pendingReappearView === itemView) {
                                 pendingReappearView = null
                                 pendingReappearAdapter = null

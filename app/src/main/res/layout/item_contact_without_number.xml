@@ -5,13 +5,12 @@
     android:id="@+id/item_contact_frame"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginHorizontal="12dp"
-    android:layout_marginVertical="4dp"
-    android:background="@drawable/bg_card_translucent"
+    android:layout_marginHorizontal="8dp"
+    android:background="@drawable/bg_row_minimal_ripple"
     android:clickable="true"
     android:focusable="true"
-    android:minHeight="66dp"
-    android:paddingHorizontal="14dp"
+    android:minHeight="62dp"
+    android:paddingHorizontal="12dp"
     android:paddingVertical="10dp">
 
     <ImageView
@@ -29,7 +28,7 @@
         android:id="@+id/item_contact_name"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="14dp"
+        android:layout_marginStart="16dp"
         android:layout_marginEnd="10dp"
         android:ellipsize="end"
         android:fontFamily="sans-serif-medium"

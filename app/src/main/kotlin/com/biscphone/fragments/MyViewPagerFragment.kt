@@ -3,6 +3,7 @@ package com.biscphone.fragments
 import android.content.Context
 import android.util.AttributeSet
 import android.widget.RelativeLayout
+import androidx.recyclerview.widget.ConcatAdapter
 import com.biscphone.commons.adapters.MyRecyclerViewAdapter
 import com.biscphone.commons.extensions.getProperPrimaryColor
 import com.biscphone.commons.extensions.getProperTextColor
@@ -35,9 +36,15 @@ abstract class MyViewPagerFragment<BINDING : MyViewPagerFragment.InnerBinding>(c
         }
     }
 
+    private fun findContactsAdapter(): ContactsAdapter? {
+        val adapter = innerBinding.fragmentList?.adapter
+        return (adapter as? ContactsAdapter)
+            ?: (adapter as? ConcatAdapter)?.adapters?.filterIsInstance<ContactsAdapter>()?.firstOrNull()
+    }
+
     fun startNameWithSurnameChanged(startNameWithSurname: Boolean) {
         if (this !is RecentsFragment) {
-            (innerBinding.fragmentList?.adapter as? ContactsAdapter)?.apply {
+            findContactsAdapter()?.apply {
                 config.sorting = if (startNameWithSurname) SORT_BY_SURNAME else SORT_BY_FIRST_NAME
                 (this@MyViewPagerFragment.activity!! as MainActivity).refreshFragments()
             }
@@ -45,6 +52,7 @@ abstract class MyViewPagerFragment<BINDING : MyViewPagerFragment.InnerBinding>(c
     }
 
     fun finishActMode() {
+        findContactsAdapter()?.finishActMode()
         (innerBinding.fragmentList?.adapter as? MyRecyclerViewAdapter)?.finishActMode()
         (innerBinding.recentsList?.adapter as? MyRecyclerViewAdapter)?.finishActMode()
     }
@@ -56,7 +64,7 @@ abstract class MyViewPagerFragment<BINDING : MyViewPagerFragment.InnerBinding>(c
                 notifyDataSetChanged()
             }
         } else {
-            (innerBinding.fragmentList?.adapter as? ContactsAdapter)?.apply {
+            findContactsAdapter()?.apply {
                 fontSize = activity.getTextSize()
                 notifyDataSetChanged()
             }

@@ -2,8 +2,13 @@ package com.biscphone.fragments
 
 import android.content.Context
 import android.util.AttributeSet
+import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.ItemTouchHelper
-import com.biscphone.commons.adapters.MyRecyclerViewAdapter
+import com.biscphone.R
+import com.biscphone.activities.MainActivity
+import com.biscphone.activities.SimpleActivity
+import com.biscphone.adapters.ContactsAdapter
+import com.biscphone.adapters.FavoritesHeaderAdapter
 import com.biscphone.commons.extensions.areSystemAnimationsEnabled
 import com.biscphone.commons.extensions.baseConfig
 import com.biscphone.commons.extensions.beGone
@@ -22,10 +27,6 @@ import com.biscphone.commons.helpers.PERMISSION_READ_CONTACTS
 import com.biscphone.commons.helpers.SMT_PRIVATE
 import com.biscphone.commons.helpers.getProperText
 import com.biscphone.commons.models.contacts.Contact
-import com.biscphone.R
-import com.biscphone.activities.MainActivity
-import com.biscphone.activities.SimpleActivity
-import com.biscphone.adapters.ContactsAdapter
 import com.biscphone.databinding.FragmentContactsBinding
 import com.biscphone.databinding.FragmentLettersLayoutBinding
 import com.biscphone.extensions.handleGenericContactClick
@@ -36,10 +37,14 @@ import com.biscphone.extensions.startContactDetailsIntent
 import com.biscphone.helpers.SwipeActionCallback
 import com.biscphone.interfaces.RefreshItemsListener
 
-class ContactsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerFragment<MyViewPagerFragment.LettersInnerBinding>(context, attributeSet),
+class ContactsFragment(context: Context, attributeSet: AttributeSet) :
+    MyViewPagerFragment<MyViewPagerFragment.LettersInnerBinding>(context, attributeSet),
     RefreshItemsListener {
     private lateinit var binding: FragmentLettersLayoutBinding
     private var allContacts = ArrayList<Contact>()
+    private var favoriteContacts = ArrayList<Contact>()
+    private var favoritesHeaderAdapter: FavoritesHeaderAdapter? = null
+    private var contactsAdapter: ContactsAdapter? = null
 
     override fun onFinishInflate() {
         super.onFinishInflate()
@@ -77,7 +82,8 @@ class ContactsFragment(context: Context, attributeSet: AttributeSet) : MyViewPag
 
     override fun setupColors(textColor: Int, primaryColor: Int, properPrimaryColor: Int) {
         binding.apply {
-            (fragmentList.adapter as? MyRecyclerViewAdapter)?.updateTextColor(textColor)
+            contactsAdapter?.updateTextColor(textColor)
+            favoritesHeaderAdapter?.updateTextColor(textColor)
             fragmentPlaceholder.setTextColor(textColor)
             fragmentPlaceholder2.setTextColor(properPrimaryColor)
 
@@ -101,23 +107,25 @@ class ContactsFragment(context: Context, attributeSet: AttributeSet) : MyViewPag
                     allContacts.sort()
                 }
             }
+
+            favoriteContacts = ArrayList(allContacts.filter { it.starred == 1 })
             (activity as MainActivity).cacheContacts()
 
             activity?.runOnUiThread {
-                gotContacts(contacts)
+                gotContacts(allContacts)
                 callback?.invoke()
             }
         }
     }
 
     private fun gotContacts(contacts: ArrayList<Contact>) {
-        setupLetterFastScroller(contacts)
         if (contacts.isEmpty()) {
             binding.apply {
                 fragmentPlaceholder.beVisible()
                 fragmentPlaceholder2.beVisible()
                 fragmentList.beGone()
             }
+            setupLetterFastScroller(contacts, hasFavoritesHeader = false)
         } else {
             binding.apply {
                 fragmentPlaceholder.beGone()
@@ -125,9 +133,21 @@ class ContactsFragment(context: Context, attributeSet: AttributeSet) : MyViewPag
                 fragmentList.beVisible()
             }
 
-            if (binding.fragmentList.adapter == null) {
+            if (contactsAdapter == null) {
+                val hostActivity = activity as SimpleActivity
+                val headerAdapter = FavoritesHeaderAdapter(
+                    activity = hostActivity,
+                    onFavoriteClick = { contact ->
+                        activity?.handleGenericContactClick(contact)
+                    },
+                    onFavoriteLongClick = { contact ->
+                        activity?.startContactDetailsIntent(contact)
+                    }
+                )
+                headerAdapter.updateFavorites(favoriteContacts, isVisible = true)
+
                 val adapter = ContactsAdapter(
-                    activity = activity as SimpleActivity,
+                    activity = hostActivity,
                     contacts = contacts,
                     recyclerView = binding.fragmentList,
                     refreshItemsListener = this,
@@ -149,7 +169,9 @@ class ContactsFragment(context: Context, attributeSet: AttributeSet) : MyViewPag
                     }
                 )
 
-                binding.fragmentList.adapter = adapter
+                favoritesHeaderAdapter = headerAdapter
+                contactsAdapter = adapter
+                binding.fragmentList.adapter = ConcatAdapter(headerAdapter, adapter)
 
                 ItemTouchHelper(
                     SwipeActionCallback(
@@ -162,7 +184,8 @@ class ContactsFragment(context: Context, attributeSet: AttributeSet) : MyViewPag
                             val contact = adapter.contacts.getOrNull(position) ?: return@SwipeActionCallback
                             adapter.onSwipeMessage?.invoke(contact)
                         },
-                        isItemSwipeable = { position -> adapter.isItemSwipeable(position) }
+                        isItemSwipeable = { position -> adapter.isItemSwipeable(position) },
+                        isViewHolderSwipeable = { vh -> vh.bindingAdapter === adapter }
                     )
                 ).attachToRecyclerView(binding.fragmentList)
 
@@ -170,23 +193,32 @@ class ContactsFragment(context: Context, attributeSet: AttributeSet) : MyViewPag
                     binding.fragmentList.scheduleLayoutAnimation()
                 }
             } else {
-                (binding.fragmentList.adapter as ContactsAdapter).updateItems(contacts)
+                favoritesHeaderAdapter?.updateFavorites(favoriteContacts, isVisible = true)
+                contactsAdapter?.updateItems(contacts)
             }
+
+            setupLetterFastScroller(contacts, hasFavoritesHeader = favoritesHeaderAdapter?.isShowing == true)
         }
     }
 
-    private fun setupLetterFastScroller(contacts: ArrayList<Contact>) {
-        binding.letterFastscroller.setupWithContacts(binding.fragmentList, contacts)
+    private fun setupLetterFastScroller(contacts: ArrayList<Contact>, hasFavoritesHeader: Boolean) {
+        binding.letterFastscroller.setupWithContacts(binding.fragmentList, contacts, hasFavoritesHeader)
     }
 
     override fun onSearchClosed() {
         binding.fragmentPlaceholder.beVisibleIf(allContacts.isEmpty())
-        (binding.fragmentList.adapter as? ContactsAdapter)?.updateItems(allContacts)
-        setupLetterFastScroller(allContacts)
+        favoritesHeaderAdapter?.updateFavorites(favoriteContacts, isVisible = true)
+        contactsAdapter?.updateItems(allContacts)
+        setupLetterFastScroller(allContacts, hasFavoritesHeader = favoritesHeaderAdapter?.isShowing == true)
     }
 
     override fun onSearchQueryChanged(text: String) {
         val fixedText = text.trim().replace("\\s+".toRegex(), " ")
+        if (fixedText.isEmpty()) {
+            onSearchClosed()
+            return
+        }
+
         val shouldNormalize = fixedText.normalizeString() == fixedText
         val filtered = allContacts.filter { contact ->
             getProperText(contact.getNameToDisplay(), shouldNormalize).contains(fixedText, true) ||
@@ -207,8 +239,9 @@ class ContactsFragment(context: Context, attributeSet: AttributeSet) : MyViewPag
         }
 
         binding.fragmentPlaceholder.beVisibleIf(filtered.isEmpty())
-        (binding.fragmentList.adapter as? ContactsAdapter)?.updateItems(filtered, fixedText)
-        setupLetterFastScroller(filtered)
+        favoritesHeaderAdapter?.updateFavorites(favoriteContacts, isVisible = false)
+        contactsAdapter?.updateItems(filtered, fixedText)
+        setupLetterFastScroller(filtered, hasFavoritesHeader = false)
     }
 
     private fun requestReadContactsPermission() {
@@ -217,6 +250,8 @@ class ContactsFragment(context: Context, attributeSet: AttributeSet) : MyViewPag
                 binding.fragmentPlaceholder.text = context.getString(R.string.no_contacts_found)
                 binding.fragmentPlaceholder2.text = context.getString(R.string.create_new_contact)
                 ContactsHelper(context).getContacts(showOnlyContactsWithNumbers = true) { contacts ->
+                    allContacts = contacts
+                    favoriteContacts = ArrayList(contacts.filter { c -> c.starred == 1 })
                     activity?.runOnUiThread {
                         gotContacts(contacts)
                     }
