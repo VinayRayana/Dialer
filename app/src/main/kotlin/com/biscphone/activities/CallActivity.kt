@@ -102,14 +102,12 @@ class CallActivity : SimpleActivity() {
     override fun onResume() {
         super.onResume()
         isActivityVisible = true
-        EventBus.getDefault().post(Events.CallActivityResumed)
         updateState()
     }
 
     override fun onPause() {
         super.onPause()
         isActivityVisible = false
-        EventBus.getDefault().post(Events.CallActivityPaused)
     }
 
     override fun onDestroy() {
