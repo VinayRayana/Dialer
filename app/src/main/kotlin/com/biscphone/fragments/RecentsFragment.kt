@@ -6,9 +6,13 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.CallLog
 import android.util.AttributeSet
+import android.widget.TextView
 import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.ItemTouchHelper
+import com.google.android.material.tabs.TabLayout
+import com.biscphone.commons.extensions.adjustAlpha
 import com.biscphone.commons.extensions.baseConfig
+import com.biscphone.commons.extensions.getProperPrimaryColor
 import com.biscphone.commons.extensions.getProperTextColor
 import com.biscphone.commons.extensions.beGone
 import com.biscphone.commons.extensions.beGoneIf
@@ -52,6 +56,8 @@ class RecentsFragment(
     private var recentsAdapter: RecentCallsAdapter? = null
 
     private var searchQuery: String? = null
+    private var showMissedOnly: Boolean = false
+    private var filterTabsInitialized: Boolean = false
     private val searchGeneration = AtomicLong(0L)
     private var recentsHelper = RecentsHelper(context)
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -113,7 +119,8 @@ class RecentsFragment(
     }
 
     override fun setupFragment() {
-        val placeholderResId = if (context.hasPermission(PERMISSION_READ_CALL_LOG)) {
+        val hasPerm = context.hasPermission(PERMISSION_READ_CALL_LOG)
+        val placeholderResId = if (hasPerm) {
             R.string.no_previous_calls
         } else {
             R.string.could_not_access_the_call_history
@@ -126,11 +133,118 @@ class RecentsFragment(
                 requestCallLogPermission()
             }
         }
+        setupFilterToggle()
+        binding.recentsFilterTabs.beGoneIf(!hasPerm)
+    }
+
+    private fun setupFilterToggle() {
+        if (filterTabsInitialized) return
+        filterTabsInitialized = true
+
+        val labels = listOf(
+            context.getString(R.string.filter_all_calls),
+            context.getString(R.string.filter_missed_calls)
+        )
+        binding.recentsFilterTabs.removeAllTabs()
+        labels.forEach { label ->
+            val tab = binding.recentsFilterTabs.newTab().setCustomView(R.layout.item_mini_filter_tab)
+            tab.customView?.findViewById<TextView>(R.id.mini_filter_tab_label)?.text = label
+            binding.recentsFilterTabs.addTab(tab)
+        }
+
+        binding.recentsFilterTabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab?) {
+                val wantMissed = (tab?.position ?: 0) == 1
+                styleFilterTabs(animate = true)
+                if (showMissedOnly != wantMissed) {
+                    showMissedOnly = wantMissed
+                    applyCurrentFilter()
+                }
+            }
+
+            override fun onTabUnselected(tab: TabLayout.Tab?) {}
+
+            override fun onTabReselected(tab: TabLayout.Tab?) {}
+        })
+
+        styleFilterTabs(animate = false)
+    }
+
+    private fun styleFilterTabs(animate: Boolean) {
+        val primary = context.getProperPrimaryColor()
+        val textColor = context.getProperTextColor()
+        binding.recentsFilterTabs.setSelectedTabIndicatorColor(primary.adjustAlpha(0.18f))
+        val selectedPos = binding.recentsFilterTabs.selectedTabPosition.coerceAtLeast(0)
+
+        for (i in 0 until binding.recentsFilterTabs.tabCount) {
+            val label = binding.recentsFilterTabs.getTabAt(i)?.customView
+                ?.findViewById<TextView>(R.id.mini_filter_tab_label) ?: continue
+            val isActive = i == selectedPos
+            label.setTextColor(if (isActive) primary else textColor)
+            val targetAlpha = if (isActive) 1f else 0.56f
+            if (animate) {
+                label.animate().cancel()
+                label.animate().alpha(targetAlpha).setDuration(160L).start()
+            } else {
+                label.alpha = targetAlpha
+            }
+        }
+    }
+
+    private fun getEmptyPlaceholderText(): String {
+        return when {
+            !context.hasPermission(PERMISSION_READ_CALL_LOG) -> context.getString(R.string.could_not_access_the_call_history)
+            showMissedOnly -> context.getString(R.string.no_missed_calls)
+            else -> context.getString(R.string.no_previous_calls)
+        }
+    }
+
+    private fun filterItemsForDisplay(sourceItems: List<CallLogItem>): List<CallLogItem> {
+        if (!showMissedOnly) return sourceItems
+        val missedCalls = filterCallsByMode(sourceItems)
+        return if (missedCalls.isEmpty()) emptyList() else groupCallsByDate(missedCalls)
+    }
+
+    private fun filterCallsByMode(sourceItems: List<CallLogItem>): List<RecentCall> {
+        val calls = sourceItems.filterIsInstance<RecentCall>()
+        if (!showMissedOnly) return calls
+        return calls.mapNotNull { call ->
+            val grouped = call.groupedCalls
+            if (grouped != null) {
+                val missedInGroup = grouped.filter { it.type == CallLog.Calls.MISSED_TYPE }
+                when {
+                    missedInGroup.isEmpty() -> null
+                    missedInGroup.size == 1 -> missedInGroup.first().copy(groupedCalls = null)
+                    else -> missedInGroup.first().copy(groupedCalls = missedInGroup.toMutableList())
+                }
+            } else if (call.type == CallLog.Calls.MISSED_TYPE) {
+                call
+            } else {
+                null
+            }
+        }
+    }
+
+    private fun applyCurrentFilter() {
+        if (!searchQuery.isNullOrBlank()) {
+            updateSearchResult()
+        } else {
+            val filtered = filterItemsForDisplay(allRecentCalls)
+            com.biscphone.helpers.BiscuitEasterEgg.applySearchPlaceholder(
+                context = context,
+                textView = binding.recentsPlaceholder,
+                query = null,
+                defaultText = getEmptyPlaceholderText(),
+                defaultColor = context.getProperTextColor()
+            )
+            gotRecents(filtered)
+        }
     }
 
     override fun setupColors(textColor: Int, primaryColor: Int, properPrimaryColor: Int) {
         binding.recentsPlaceholder.setTextColor(textColor)
         binding.recentsPlaceholder2.setTextColor(properPrimaryColor)
+        styleFilterTabs(animate = false)
 
         recentsAdapter?.apply {
             updateTextColor(textColor)
@@ -161,18 +275,17 @@ class RecentsFragment(
         searchQuery = null
         searchGeneration.incrementAndGet()
         mainHandler.removeCallbacks(debouncedSearchRunnable)
+        val filtered = filterItemsForDisplay(allRecentCalls)
         com.biscphone.helpers.BiscuitEasterEgg.applySearchPlaceholder(
             context = context,
             textView = binding.recentsPlaceholder,
             query = null,
-            defaultText = context.getString(
-                if (context.hasPermission(PERMISSION_READ_CALL_LOG)) R.string.no_previous_calls
-                else R.string.could_not_access_the_call_history
-            ),
+            defaultText = getEmptyPlaceholderText(),
             defaultColor = context.getProperTextColor()
         )
-        showOrHidePlaceholder(allRecentCalls.isEmpty())
-        recentsAdapter?.updateItems(allRecentCalls)
+        showOrHidePlaceholder(filtered.isEmpty())
+        binding.recentsList.beGoneIf(filtered.isEmpty())
+        recentsAdapter?.updateItems(filtered)
     }
 
     override fun onSearchQueryChanged(text: String) {
@@ -193,25 +306,23 @@ class RecentsFragment(
         val snapshot = allRecentCalls
 
         if (fixedText.isEmpty()) {
+            val filtered = filterItemsForDisplay(snapshot)
             com.biscphone.helpers.BiscuitEasterEgg.applySearchPlaceholder(
                 context = context,
                 textView = binding.recentsPlaceholder,
                 query = null,
-                defaultText = context.getString(
-                    if (context.hasPermission(PERMISSION_READ_CALL_LOG)) R.string.no_previous_calls
-                    else R.string.could_not_access_the_call_history
-                ),
+                defaultText = getEmptyPlaceholderText(),
                 defaultColor = context.getProperTextColor()
             )
-            showOrHidePlaceholder(snapshot.isEmpty())
-            recentsAdapter?.updateItems(snapshot, "")
+            showOrHidePlaceholder(filtered.isEmpty())
+            binding.recentsList.beGoneIf(filtered.isEmpty())
+            recentsAdapter?.updateItems(filtered, "")
             return
         }
 
         ensureBackgroundThread {
             if (generation != searchGeneration.get()) return@ensureBackgroundThread
-            val recentCalls = snapshot
-                .filterIsInstance<RecentCall>()
+            val recentCalls = filterCallsByMode(snapshot)
                 .filter {
                     it.name.contains(fixedText, true) || it.doesContainPhoneNumber(fixedText)
                 }
@@ -230,11 +341,12 @@ class RecentsFragment(
                             context = context,
                             textView = binding.recentsPlaceholder,
                             query = fixedText,
-                            defaultText = context.getString(R.string.no_previous_calls),
+                            defaultText = getEmptyPlaceholderText(),
                             defaultColor = context.getProperTextColor()
                         )
                     }
                     showOrHidePlaceholder(recentCalls.isEmpty())
+                    binding.recentsList.beGoneIf(recentCalls.isEmpty())
                     recentsAdapter?.updateItems(grouped, fixedText)
                 }
             }
@@ -244,7 +356,8 @@ class RecentsFragment(
     private fun requestCallLogPermission() {
         activity?.handlePermission(PERMISSION_READ_CALL_LOG) {
             if (it) {
-                binding.recentsPlaceholder.text = context.getString(R.string.no_previous_calls)
+                binding.recentsFilterTabs.beVisible()
+                binding.recentsPlaceholder.text = getEmptyPlaceholderText()
                 binding.recentsPlaceholder2.beGone()
                 registerCallLogObserver()
                 refreshCallLog()
@@ -345,8 +458,11 @@ class RecentsFragment(
         getRecentCalls(loadAll) {
             allRecentCalls = it
             activity?.runOnUiThread {
+                binding.recentsFilterTabs.beGoneIf(!context.hasPermission(PERMISSION_READ_CALL_LOG))
                 if (searchQuery.isNullOrEmpty()) {
-                    gotRecents(it)
+                    val displayed = filterItemsForDisplay(it)
+                    binding.recentsPlaceholder.text = getEmptyPlaceholderText()
+                    gotRecents(displayed)
                 } else {
                     updateSearchResult()
                 }

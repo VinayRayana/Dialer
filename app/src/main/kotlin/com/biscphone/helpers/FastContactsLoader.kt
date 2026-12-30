@@ -30,6 +30,7 @@ import java.util.concurrent.Executors
  */
 object FastContactsLoader {
     private data class CacheKey(
+        val hasContactsPermission: Boolean,
         val sorting: Int,
         val startWithSurname: Boolean,
         val mergeDuplicates: Boolean,
@@ -62,6 +63,7 @@ object FastContactsLoader {
     private fun buildKey(context: Context): CacheKey {
         val cfg = context.baseConfig
         return CacheKey(
+            hasContactsPermission = context.hasPermission(PERMISSION_READ_CONTACTS),
             sorting = cfg.sorting,
             startWithSurname = cfg.startNameWithSurname,
             mergeDuplicates = cfg.mergeDuplicateContacts,
@@ -96,6 +98,7 @@ object FastContactsLoader {
      */
     fun getCachedIfFresh(context: Context): ArrayList<Contact>? {
         val key = buildKey(context)
+        if (!key.hasContactsPermission) return null
         synchronized(lock) {
             val cached = cachedContacts
             if (!isDirty && cached != null && cachedKey == key) {
@@ -163,9 +166,15 @@ object FastContactsLoader {
 
                 val callbacksToNotify: List<(ArrayList<Contact>) -> Unit>
                 synchronized(lock) {
-                    cachedContacts = loaded
-                    cachedKey = activeKey
-                    isDirty = false
+                    if (activeKey.hasContactsPermission) {
+                        cachedContacts = loaded
+                        cachedKey = activeKey
+                        isDirty = false
+                    } else {
+                        cachedContacts = null
+                        cachedKey = null
+                        isDirty = true
+                    }
                     isLoading = false
                     callbacksToNotify = ArrayList(pendingCallbacks)
                     pendingCallbacks.clear()

@@ -114,6 +114,13 @@ class ContactsFragment(context: Context, attributeSet: AttributeSet) :
     }
 
     private fun applyLoadedContacts(contacts: ArrayList<Contact>, callback: (() -> Unit)?) {
+        val hasPerm = context.hasPermission(PERMISSION_READ_CONTACTS)
+        binding.fragmentPlaceholder.text = context.getString(
+            if (hasPerm) R.string.no_contacts_found else R.string.could_not_access_contacts
+        )
+        binding.fragmentPlaceholder2.text = context.getString(
+            if (hasPerm) R.string.create_new_contact else R.string.request_access
+        )
         allContacts = contacts
         favoriteContacts = ArrayList(allContacts.filter { it.starred == 1 })
         (activity as? MainActivity)?.updateCachedContacts(allContacts)
@@ -279,11 +286,14 @@ class ContactsFragment(context: Context, attributeSet: AttributeSet) :
     private fun requestReadContactsPermission() {
         activity?.handlePermission(PERMISSION_READ_CONTACTS) {
             if (it) {
+                com.biscphone.helpers.ContactLookupCache.invalidate()
+                FastContactsLoader.ensureObserverRegistered(context.applicationContext)
                 binding.fragmentPlaceholder.text = context.getString(R.string.no_contacts_found)
                 binding.fragmentPlaceholder2.text = context.getString(R.string.create_new_contact)
                 FastContactsLoader.getContacts(context, forceRefresh = true) { contacts ->
                     applyLoadedContacts(contacts, null)
                 }
+                (activity as? MainActivity)?.refreshFragments()
             }
         }
     }

@@ -56,6 +56,7 @@ class MainActivity : SimpleActivity() {
     private val binding by viewBinding(ActivityMainBinding::inflate)
 
     private var launchedDialer = false
+    private var fragmentsInitialized = false
     private var storedShowTabs = 0
     private var storedFontSize = 0
     private var storedStartNameWithSurname = false
@@ -247,8 +248,15 @@ class MainActivity : SimpleActivity() {
     }
 
     private fun checkContactPermissions() {
-        handlePermission(PERMISSION_READ_CONTACTS) {
+        handlePermission(PERMISSION_READ_CONTACTS) { granted ->
             initFragments()
+            if (granted) {
+                com.biscphone.helpers.ContactLookupCache.invalidate()
+                FastContactsLoader.ensureObserverRegistered(applicationContext)
+                getContactsFragment()?.setupFragment()
+                getContactsFragment()?.refreshItems(invalidate = true)
+                getRecentsFragment()?.refreshItems(invalidate = true)
+            }
         }
     }
 
@@ -389,6 +397,10 @@ class MainActivity : SimpleActivity() {
     }
 
     private fun initFragments() {
+        if (fragmentsInitialized) {
+            return
+        }
+        fragmentsInitialized = true
         binding.viewPager.offscreenPageLimit = 2
         binding.viewPager.addOnPageChangeListener(object : ViewPager.OnPageChangeListener {
             override fun onPageScrollStateChanged(state: Int) {}

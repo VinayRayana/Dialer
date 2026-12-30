@@ -5,10 +5,33 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
+    <!-- Compact matte liquid-glass All / Missed segmented toggle -->
+    <com.google.android.material.tabs.TabLayout
+        android:id="@+id/recents_filter_tabs"
+        android:layout_width="148dp"
+        android:layout_height="34dp"
+        android:layout_alignParentTop="true"
+        android:layout_alignParentEnd="true"
+        android:layout_marginTop="4dp"
+        android:layout_marginEnd="14dp"
+        android:layout_marginBottom="4dp"
+        android:background="@drawable/bg_mini_filter_bar"
+        android:elevation="6dp"
+        app:tabIndicator="@drawable/bg_mini_tab_active_pill"
+        app:tabIndicatorAnimationMode="elastic"
+        app:tabIndicatorColor="#2867D5A4"
+        app:tabIndicatorFullWidth="true"
+        app:tabIndicatorGravity="stretch"
+        app:tabMode="fixed"
+        app:tabPaddingEnd="2dp"
+        app:tabPaddingStart="2dp"
+        app:tabRippleColor="@android:color/transparent" />
+
     <com.biscphone.commons.views.MyTextView
         android:id="@+id/recents_placeholder"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_below="@id/recents_filter_tabs"
         android:layout_centerHorizontal="true"
         android:alpha="0.8"
         android:gravity="center"
@@ -37,6 +60,7 @@
         android:id="@+id/recents_list"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:layout_below="@id/recents_filter_tabs"
         android:clipToPadding="false"
         android:paddingBottom="@dimen/recyclerview_fab_padding"
         android:scrollbars="none"
