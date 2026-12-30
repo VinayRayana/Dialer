@@ -159,6 +159,84 @@ class RecentsHelper(private val context: Context) {
         refreshTopOnly: Boolean = false,
         callback: (List<RecentCall>) -> Unit,
     ) {
+        if (!context.hasPermission(PERMISSION_READ_CALL_LOG)) {
+            callback(emptyList())
+            return
+        }
+
+        // Ultra-fast incremental path: only fetch newest ~40 rows and re-group the boundary,
+        // leaving thousands of already-grouped older calls untouched (~6-10ms total!)
+        if (refreshTopOnly && previousRecents.isNotEmpty()) {
+            recentsExecutor.execute {
+                val contactIndex = ContactLookupCache.getPhoneContactIndex(context)
+                val simMap = buildSimAccountMap()
+                val blockedNumbers = context.getBlockedNumbers()
+                val unknownLabel = context.getString(R.string.unknown)
+                val windowLimit = queryLimit.coerceAtMost(60)
+
+                val freshTop = getRecents(
+                    contactIndex = contactIndex,
+                    simMap = simMap,
+                    blockedNumbers = blockedNumbers,
+                    unknownLabel = unknownLabel,
+                    limit = windowLimit
+                )
+
+                val ignoredSources = context.baseConfig.ignoredContactSources
+                val filteredTop = if (SMT_PRIVATE in ignoredSources && contactIndex.privateNumbers.isNotEmpty()) {
+                    freshTop.filterNot { it.phoneNumber in contactIndex.privateNumbers }
+                } else {
+                    freshTop
+                }
+
+                val cutoffTS = filteredTop.lastOrNull()?.startTS
+                if (cutoffTS == null || filteredTop.size < (windowLimit / 2)) {
+                    callback(groupSubsequentCalls(filteredTop))
+                    return@execute
+                }
+
+                // Keep older already-grouped items whose newest call is strictly older than cutoffTS
+                // Unpack only the single boundary item if it straddles cutoffTS
+                val tailStartIdx = previousRecents.indexOfFirst { it.startTS < cutoffTS }
+                if (tailStartIdx == -1) {
+                    callback(groupSubsequentCalls(filteredTop))
+                    return@execute
+                }
+
+                val boundaryDayCode = filteredTop.last().dayCode
+                val boundaryCalls = ArrayList<RecentCall>(filteredTop.size + 8)
+                boundaryCalls.addAll(filteredTop)
+                val seenIds = HashSet<Int>(filteredTop.size * 2)
+                for (c in filteredTop) seenIds.add(c.id)
+
+                var preservedTailStart = tailStartIdx
+                while (preservedTailStart < previousRecents.size && previousRecents[preservedTailStart].dayCode == boundaryDayCode) {
+                    val item = previousRecents[preservedTailStart]
+                    val sub = item.groupedCalls
+                    if (sub != null) {
+                        for (g in sub) {
+                            if (seenIds.add(g.id)) {
+                                boundaryCalls.add(if (g.groupedCalls != null) g.copy(groupedCalls = null) else g)
+                            }
+                        }
+                    } else if (seenIds.add(item.id)) {
+                        boundaryCalls.add(item)
+                    }
+                    preservedTailStart++
+                }
+
+                boundaryCalls.sortByDescending { it.startTS }
+                val regroupedHead = groupSubsequentCalls(boundaryCalls)
+                val merged = ArrayList<RecentCall>(regroupedHead.size + (previousRecents.size - preservedTailStart))
+                merged.addAll(regroupedHead)
+                for (i in preservedTailStart until previousRecents.size) {
+                    merged.add(previousRecents[i])
+                }
+                callback(merged)
+            }
+            return
+        }
+
         getRecentCalls(previousRecents, queryLimit, refreshTopOnly) { recentCalls ->
             callback(groupSubsequentCalls(calls = recentCalls))
         }

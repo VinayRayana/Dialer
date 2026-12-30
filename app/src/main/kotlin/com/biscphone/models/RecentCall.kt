@@ -23,8 +23,8 @@ data class RecentCall(
     val specificType: String,
     val isUnknownNumber: Boolean,
     val groupedCalls: MutableList<RecentCall>? = null,
+    val dayCode: String = startTS.getDayCode(),
 ) : CallLogItem() {
-    val dayCode = startTS.getDayCode()
 
     fun doesContainPhoneNumber(text: String): Boolean {
         return if (text.toLongOrNull() != null) {

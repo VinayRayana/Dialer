@@ -12,14 +12,13 @@ import android.view.Menu
 import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.widget.PopupMenu
-import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.SimpleItemAnimator
 import com.bumptech.glide.Glide
 import com.google.i18n.phonenumbers.NumberParseException
 import com.google.i18n.phonenumbers.PhoneNumberUtil
 import com.google.i18n.phonenumbers.Phonenumber
 import com.google.i18n.phonenumbers.geocoding.PhoneNumberOfflineGeocoder
-import com.biscphone.commons.adapters.MyRecyclerViewListAdapter
+import com.biscphone.commons.adapters.MyRecyclerViewAdapter
 import com.biscphone.commons.dialogs.ConfirmationDialog
 import com.biscphone.commons.extensions.addBlockedNumber
 import com.biscphone.commons.extensions.adjustAlpha
@@ -76,7 +75,10 @@ class RecentCallsAdapter(
     val profileIconClick: ((Any) -> Unit)? = null,
     val onSwipeCall: ((RecentCall) -> Unit)? = null,
     val onSwipeMessage: ((RecentCall) -> Unit)? = null,
-) : MyRecyclerViewListAdapter<CallLogItem>(activity, recyclerView, RecentCallsDiffCallback(), itemClick) {
+) : MyRecyclerViewAdapter(activity, recyclerView, itemClick) {
+
+    var currentList: List<CallLogItem> = emptyList()
+        private set
 
     private lateinit var outgoingCallIcon: Drawable
     private lateinit var incomingCallIcon: Drawable
@@ -153,6 +155,8 @@ class RecentCallsAdapter(
         }
     }
 
+    override fun getItemCount() = currentList.size
+
     override fun getItemId(position: Int) = currentList[position].getItemId().toLong()
 
     override fun getSelectableItemCount() = currentList.filterIsInstance<RecentCall>().size
@@ -218,16 +222,22 @@ class RecentCallsAdapter(
         }
     }
 
-    override fun submitList(list: List<CallLogItem>?) {
-        val preserveScroll = currentList.isNotEmpty() && textToHighlight.isEmpty()
+    @SuppressLint("NotifyDataSetChanged")
+    fun submitList(list: List<CallLogItem>?, resetScrollToTop: Boolean = false) {
+        val next = list ?: emptyList()
+        val shouldPreserveScroll = !resetScrollToTop && currentList.isNotEmpty() && textToHighlight.isEmpty()
         val layoutManager = recyclerView.layoutManager
-        val recyclerViewState = if (preserveScroll) layoutManager?.onSaveInstanceState() else null
-        super.submitList(list) {
-            if (preserveScroll && layoutManager != null && recyclerViewState != null && !recyclerView.isComputingLayout && !recyclerView.isAnimating) {
-                layoutManager.onRestoreInstanceState(recyclerViewState)
-            }
-            resetVisibleItemTransforms()
+        val recyclerViewState = if (shouldPreserveScroll) layoutManager?.onSaveInstanceState() else null
+
+        currentList = next
+        notifyDataSetChanged()
+
+        if (resetScrollToTop && next.isNotEmpty()) {
+            recyclerView.scrollToPosition(0)
+        } else if (shouldPreserveScroll && layoutManager != null && recyclerViewState != null && !recyclerView.isComputingLayout) {
+            layoutManager.onRestoreInstanceState(recyclerViewState)
         }
+        resetVisibleItemTransforms()
     }
 
     private fun resetVisibleItemTransforms() {
@@ -378,26 +388,9 @@ class RecentCallsAdapter(
 
         val highlightChanged = textToHighlight != highlightText
         textToHighlight = highlightText
+        submitList(newItems, resetScrollToTop = resetScrollToTop)
         if (highlightChanged) {
-            super.submitList(newItems) {
-                resetVisibleItemTransforms()
-                if (resetScrollToTop) {
-                    recyclerView.scrollToPosition(0)
-                }
-                if (itemCount > 0 && !recyclerView.isComputingLayout) {
-                    notifyItemRangeChanged(0, itemCount, PAYLOAD_HIGHLIGHT)
-                }
-            }
             finishActMode()
-        } else if (resetScrollToTop) {
-            super.submitList(newItems) {
-                resetVisibleItemTransforms()
-                if (itemCount > 0) {
-                    recyclerView.scrollToPosition(0)
-                }
-            }
-        } else {
-            submitList(newItems)
         }
     }
 
@@ -513,7 +506,7 @@ class RecentCallsAdapter(
 
     private inner class RecentCallViewHolder(val binding: ItemRecentCallBinding) : ViewHolder(binding.root) {
         fun bind(call: RecentCall) = bindView(
-            item = call,
+            any = call,
             allowSingleClick = refreshItemsListener != null && !call.isUnknownNumber,
             allowLongClick = refreshItemsListener != null && !call.isUnknownNumber
         ) { _, _ ->
@@ -718,32 +711,5 @@ class RecentCallsAdapter(
     companion object {
         private const val VIEW_TYPE_DATE = 0
         private const val VIEW_TYPE_CALL = 1
-        private const val PAYLOAD_HIGHLIGHT = "payload_highlight"
-    }
-}
-
-class RecentCallsDiffCallback : DiffUtil.ItemCallback<CallLogItem>() {
-
-    override fun areItemsTheSame(oldItem: CallLogItem, newItem: CallLogItem) = oldItem.getItemId() == newItem.getItemId()
-
-    override fun areContentsTheSame(oldItem: CallLogItem, newItem: CallLogItem): Boolean {
-        return when {
-            oldItem is CallLogItem.Date && newItem is CallLogItem.Date -> oldItem.dayCode == newItem.dayCode
-            oldItem is RecentCall && newItem is RecentCall -> {
-                oldItem.phoneNumber == newItem.phoneNumber &&
-                        oldItem.name == newItem.name &&
-                        oldItem.photoUri == newItem.photoUri &&
-                        oldItem.startTS == newItem.startTS &&
-                        oldItem.duration == newItem.duration &&
-                        oldItem.type == newItem.type &&
-                        oldItem.simID == newItem.simID &&
-                        oldItem.specificNumber == newItem.specificNumber &&
-                        oldItem.specificType == newItem.specificType &&
-                        oldItem.isUnknownNumber == newItem.isUnknownNumber &&
-                        oldItem.groupedCalls?.size == newItem.groupedCalls?.size
-            }
-
-            else -> false
-        }
     }
 }
