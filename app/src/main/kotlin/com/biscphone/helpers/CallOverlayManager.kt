@@ -111,6 +111,16 @@ class CallOverlayManager(private val context: Context) : CallManagerListener {
         return islandOffsetY
     }
 
+    private fun isNativeLiveAlertsActive(): Boolean {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA &&
+            try {
+                val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+                nm.canPostPromotedNotifications()
+            } catch (_: Throwable) {
+                false
+            }
+    }
+
     fun showOverlay() {
         mainHandler.post {
             try {
@@ -120,6 +130,13 @@ class CallOverlayManager(private val context: Context) : CallManagerListener {
                 val call = CallManager.getPrimaryCall() ?: return@post
                 val state = CallManager.getState()
                 if (state == Call.STATE_DISCONNECTED || state == Call.STATE_DISCONNECTING) {
+                    hideOverlay()
+                    return@post
+                }
+
+                // On Android 16+/ColorOS 17 with Live Alerts enabled, let the native system Live Alerts capsule
+                // handle ongoing/dialing/held calls cleanly in the status bar cutout without duplicate overlays.
+                if (state != Call.STATE_RINGING && isNativeLiveAlertsActive()) {
                     hideOverlay()
                     return@post
                 }

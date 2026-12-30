@@ -42,7 +42,9 @@ class CallService : InCallService() {
                 }
             } else {
                 val isDeviceLocked = !powerManager.isInteractive || keyguardManager.isDeviceLocked
+                val nativeLiveAlerts = callNotificationManager.isNativeLiveAlertsAvailable()
                 val showIncomingOverlay = state == Call.STATE_RINGING &&
+                    !nativeLiveAlerts &&
                     Settings.canDrawOverlays(this@CallService) &&
                     !CallActivity.isActivityVisible &&
                     !isDeviceLocked &&
@@ -50,7 +52,7 @@ class CallService : InCallService() {
                 callNotificationManager.setupNotification(lowPriority = showIncomingOverlay || state != Call.STATE_RINGING)
                 if (showIncomingOverlay) {
                     callOverlayManager.showOverlay()
-                } else if (!CallActivity.isActivityVisible && Settings.canDrawOverlays(this@CallService)) {
+                } else if (!nativeLiveAlerts && !CallActivity.isActivityVisible && Settings.canDrawOverlays(this@CallService)) {
                     callOverlayManager.updateOverlay()
                 }
             }
@@ -80,8 +82,13 @@ class CallService : InCallService() {
             // Call waiting: user is already on the caller screen; CallActivity will transition directly
             callOverlayManager.hideOverlay()
             callNotificationManager.setupNotification(lowPriority = true)
+        } else if (callNotificationManager.isNativeLiveAlertsAvailable() && !isDeviceLocked && !config.alwaysShowFullscreen) {
+            // ColorOS 17 / Android 16+ Native Live Alerts: post high-priority CallStyle Live Update
+            // so the system renders the native incoming call capsule directly in the cutout!
+            callOverlayManager.hideOverlay()
+            callNotificationManager.setupNotification(lowPriority = false)
         } else if (hasOverlayPermission && !isDeviceLocked && !config.alwaysShowFullscreen) {
-            // Incoming call while unlocked: show the floating glassmorphic overlay heads-up window
+            // Fallback on older Android or if Live Alerts is disabled: show floating glass overlay banner
             callOverlayManager.showOverlay()
             callNotificationManager.setupNotification(lowPriority = true)
         } else {

@@ -6,24 +6,43 @@ import android.app.NotificationChannel
 import android.app.NotificationManager.IMPORTANCE_DEFAULT
 import android.app.NotificationManager.IMPORTANCE_HIGH
 import android.app.PendingIntent
-import android.content.Context
+import android.app.Person
+import android.app.Service
 import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
 import android.graphics.drawable.Icon
+import android.os.Build
 import android.telecom.Call
 import com.biscphone.commons.extensions.notificationManager
 import com.biscphone.R
 import com.biscphone.activities.CallActivity
 import com.biscphone.receivers.CallActionReceiver
 
-class CallNotificationManager(private val context: Context) {
+class CallNotificationManager(private val service: Service) {
     companion object {
         private const val CALL_NOTIFICATION_ID = 42
         private const val ACCEPT_CALL_CODE = 0
         private const val DECLINE_CALL_CODE = 1
     }
 
-    private val notificationManager = context.notificationManager
-    private val callContactAvatarHelper = CallContactAvatarHelper(context)
+    private val context = service
+    private val notificationManager = service.notificationManager
+    private val callContactAvatarHelper = CallContactAvatarHelper(service)
+    private var isForegroundActive = false
+
+    /**
+     * Returns true on Android 16+ (API 36+, including ColorOS 17) when the app is permitted
+     * to post Promoted Ongoing Live Updates (ColorOS Live Alerts / Fluid Cloud).
+     */
+    fun isNativeLiveAlertsAvailable(): Boolean {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA &&
+            try {
+                notificationManager.canPostPromotedNotifications()
+            } catch (_: Throwable) {
+                false
+            }
+    }
 
     @SuppressLint("NewApi")
     fun setupNotification(lowPriority: Boolean = false) {
@@ -38,6 +57,7 @@ class CallNotificationManager(private val context: Context) {
                 }
 
                 val callContactAvatar = callContactAvatarHelper.getCallContactAvatar(callContact)
+                val circularAvatar = callContactAvatar?.let { callContactAvatarHelper.getCircularBitmap(it) }
                 val isHighPriority = callState == Call.STATE_RINGING && !lowPriority
                 val channelId = if (isHighPriority) "biscphone_call_high_priority" else "biscphone_call_ongoing"
                 createNotificationChannel(isHighPriority, channelId)
@@ -84,63 +104,166 @@ class CallNotificationManager(private val context: Context) {
                     else -> R.string.ongoing_call
                 }
 
-                val builder = Notification.Builder(context, channelId)
-                    .setSmallIcon(R.drawable.ic_phone_vector)
-                    .setContentTitle(callerName)
-                    .setContentText(context.getString(contentTextId))
-                    .setContentIntent(openAppPendingIntent)
-                    .setCategory(Notification.CATEGORY_CALL)
-                    .setColor(context.getColor(R.color.pastel_mint))
-                    .setOngoing(true)
-                    .setOnlyAlertOnce(true)
-                    .setShowWhen(true)
-                    .setVisibility(Notification.VISIBILITY_PUBLIC)
+                val notification = buildCallNotification(
+                    channelId = channelId,
+                    callerName = callerName,
+                    statusText = context.getString(contentTextId),
+                    callState = callState,
+                    currentPrimary = currentPrimary,
+                    circularAvatar = circularAvatar,
+                    openAppPendingIntent = openAppPendingIntent,
+                    acceptPendingIntent = acceptPendingIntent,
+                    declinePendingIntent = declinePendingIntent,
+                    isHighPriority = isHighPriority,
+                    useCallStyle = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                )
 
-                if (callContactAvatar != null) {
-                    builder.setLargeIcon(callContactAvatarHelper.getCircularBitmap(callContactAvatar))
-                }
-
-                if (callState == Call.STATE_ACTIVE) {
-                    val connectTime = currentPrimary.details?.connectTimeMillis ?: 0L
-                    if (connectTime > 0L) {
-                        builder.setWhen(connectTime)
-                        builder.setUsesChronometer(true)
+                // Promote CallService to foregroundServiceType=phoneCall so Android 14-17 & ColorOS 17
+                // accept Notification.CallStyle and promote it into native Live Alerts / Fluid Cloud!
+                var postedViaForeground = false
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        service.startForeground(
+                            CALL_NOTIFICATION_ID,
+                            notification,
+                            ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
+                        )
+                    } else {
+                        service.startForeground(CALL_NOTIFICATION_ID, notification)
                     }
-                } else {
-                    builder.setUsesChronometer(false)
+                    isForegroundActive = true
+                    postedViaForeground = true
+                } catch (_: Throwable) {
+                    isForegroundActive = false
                 }
 
-                if (callState == Call.STATE_RINGING) {
-                    val declineAction = Notification.Action.Builder(
-                        Icon.createWithResource(context, R.drawable.ic_call_end),
-                        context.getString(R.string.decline),
-                        declinePendingIntent
-                    ).build()
-                    val acceptAction = Notification.Action.Builder(
-                        Icon.createWithResource(context, R.drawable.ic_phone_vector),
-                        context.getString(R.string.accept),
-                        acceptPendingIntent
-                    ).build()
-                    builder.addAction(declineAction)
-                    builder.addAction(acceptAction)
-                } else {
-                    val hangUpAction = Notification.Action.Builder(
-                        Icon.createWithResource(context, R.drawable.ic_call_end),
-                        context.getString(R.string.end_call),
-                        declinePendingIntent
-                    ).build()
-                    builder.addAction(hangUpAction)
+                if (!postedViaForeground) {
+                    // Fallback without CallStyle if foreground promotion was blocked on Android 14+
+                    val fallbackNotification = buildCallNotification(
+                        channelId = channelId,
+                        callerName = callerName,
+                        statusText = context.getString(contentTextId),
+                        callState = callState,
+                        currentPrimary = currentPrimary,
+                        circularAvatar = circularAvatar,
+                        openAppPendingIntent = openAppPendingIntent,
+                        acceptPendingIntent = acceptPendingIntent,
+                        declinePendingIntent = declinePendingIntent,
+                        isHighPriority = isHighPriority,
+                        useCallStyle = false
+                    )
+                    notificationManager.notify(CALL_NOTIFICATION_ID, fallbackNotification)
                 }
-
-                if (isHighPriority) {
-                    builder.setFullScreenIntent(openAppPendingIntent, true)
-                }
-
-                notificationManager.notify(CALL_NOTIFICATION_ID, builder.build())
             } catch (_: Throwable) {
                 // Never allow a notification failure to crash CallService
             }
         }
+    }
+
+    @SuppressLint("NewApi")
+    private fun buildCallNotification(
+        channelId: String,
+        callerName: String,
+        statusText: String,
+        callState: Int,
+        currentPrimary: Call,
+        circularAvatar: Bitmap?,
+        openAppPendingIntent: PendingIntent,
+        acceptPendingIntent: PendingIntent,
+        declinePendingIntent: PendingIntent,
+        isHighPriority: Boolean,
+        useCallStyle: Boolean
+    ): Notification {
+        val builder = Notification.Builder(context, channelId)
+            .setSmallIcon(R.drawable.ic_phone_vector)
+            .setContentTitle(callerName)
+            .setContentText(statusText)
+            .setContentIntent(openAppPendingIntent)
+            .setCategory(Notification.CATEGORY_CALL)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(true)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+        }
+
+        if (circularAvatar != null) {
+            builder.setLargeIcon(circularAvatar)
+        }
+
+        val connectTime = currentPrimary.details?.connectTimeMillis ?: 0L
+        if (callState == Call.STATE_ACTIVE) {
+            val timerAnchor = if (connectTime > 0L) connectTime else System.currentTimeMillis()
+            builder.setWhen(timerAnchor)
+            builder.setUsesChronometer(true)
+        } else {
+            builder.setUsesChronometer(false)
+        }
+
+        if (useCallStyle && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val personBuilder = Person.Builder()
+                .setName(callerName)
+                .setImportant(true)
+            if (circularAvatar != null) {
+                personBuilder.setIcon(Icon.createWithBitmap(circularAvatar))
+            }
+            val callerPerson = personBuilder.build()
+
+            val callStyle = if (callState == Call.STATE_RINGING) {
+                Notification.CallStyle.forIncomingCall(callerPerson, declinePendingIntent, acceptPendingIntent)
+            } else {
+                Notification.CallStyle.forOngoingCall(callerPerson, declinePendingIntent)
+            }
+            builder.setStyle(callStyle)
+        } else {
+            if (callState == Call.STATE_RINGING) {
+                builder.addAction(
+                    Notification.Action.Builder(
+                        Icon.createWithResource(context, R.drawable.ic_call_end),
+                        context.getString(R.string.decline),
+                        declinePendingIntent
+                    ).build()
+                )
+                builder.addAction(
+                    Notification.Action.Builder(
+                        Icon.createWithResource(context, R.drawable.ic_phone_vector),
+                        context.getString(R.string.accept),
+                        acceptPendingIntent
+                    ).build()
+                )
+            } else {
+                builder.addAction(
+                    Notification.Action.Builder(
+                        Icon.createWithResource(context, R.drawable.ic_call_end),
+                        context.getString(R.string.end_call),
+                        declinePendingIntent
+                    ).build()
+                )
+            }
+        }
+
+        // Android 16+ / ColorOS 17 Native Live Updates / Live Alerts promotion
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            builder.addExtras(
+                android.os.Bundle().apply {
+                    putBoolean("android.requestPromotedOngoing", true)
+                }
+            )
+            when (callState) {
+                Call.STATE_RINGING -> builder.setShortCriticalText(context.getString(R.string.is_calling))
+                Call.STATE_DIALING, Call.STATE_CONNECTING -> builder.setShortCriticalText(context.getString(R.string.dialing))
+                Call.STATE_HOLDING -> builder.setShortCriticalText(context.getString(R.string.call_on_hold))
+                // For STATE_ACTIVE, omit shortCriticalText so the native chronometer ticks live inside the Live Alert pill
+            }
+        }
+
+        if (isHighPriority) {
+            builder.setFullScreenIntent(openAppPendingIntent, true)
+        }
+
+        return builder.build()
     }
 
     fun createNotificationChannel(isHighPriority: Boolean, channelId: String) {
@@ -159,6 +282,13 @@ class CallNotificationManager(private val context: Context) {
     }
 
     fun cancelNotification() {
+        try {
+            if (isForegroundActive) {
+                service.stopForeground(Service.STOP_FOREGROUND_REMOVE)
+                isForegroundActive = false
+            }
+        } catch (_: Throwable) {
+        }
         try {
             notificationManager.cancel(CALL_NOTIFICATION_ID)
         } catch (_: Throwable) {
