@@ -255,16 +255,34 @@ fun Context.ensureFontPresentLocally(fontName: String): Boolean {
 
 fun Context.checkAppIconColor() {
     val appId = baseConfig.appId
-    if (appId.isNotEmpty() && baseConfig.lastIconColor != baseConfig.appIconColor) {
-        getAppIconColors().forEachIndexed { index, color ->
-            toggleAppIconColor(appId, index, color, false)
-        }
+    if (appId.isEmpty()) return
 
-        getAppIconColors().forEachIndexed { index, color ->
-            if (baseConfig.appIconColor == color) {
-                toggleAppIconColor(appId, index, color, true)
+    val colors = getAppIconColors()
+    val targetIndex = colors.indexOf(baseConfig.appIconColor).takeIf { it >= 0 }
+        ?: appIconColorStrings.indexOf(".Green").coerceAtLeast(0)
+    val targetColor = colors.getOrNull(targetIndex) ?: return
+
+    if (baseConfig.lastIconColor != targetColor || !isAnyLauncherAliasEnabled(appId)) {
+        // Always enable the target launcher alias FIRST so the app never ends up with zero launcher entries
+        toggleAppIconColor(appId, targetIndex, targetColor, true)
+        colors.forEachIndexed { index, color ->
+            if (index != targetIndex) {
+                toggleAppIconColor(appId, index, color, false)
             }
         }
+        baseConfig.appIconColor = targetColor
+    }
+}
+
+fun Context.isAnyLauncherAliasEnabled(appId: String = baseConfig.appId): Boolean {
+    if (appId.isEmpty()) return true
+    val basePkg = appId.removeSuffix(".debug")
+    return appIconColorStrings.any { suffix ->
+        val state = packageManager.getComponentEnabledSetting(
+            ComponentName(appId, "$basePkg.activities.SplashActivity$suffix")
+        )
+        state == COMPONENT_ENABLED_STATE_ENABLED ||
+            (state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && suffix == ".Green")
     }
 }
 

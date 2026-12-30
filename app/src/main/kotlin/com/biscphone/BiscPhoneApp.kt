@@ -3,12 +3,18 @@ package com.biscphone
 import android.graphics.Color
 import com.biscphone.commons.BiscBaseApp
 import com.biscphone.commons.extensions.baseConfig
+import com.biscphone.commons.extensions.checkAppIconColor
 import com.biscphone.commons.extensions.getSharedPrefs
+import com.biscphone.commons.extensions.isAnyLauncherAliasEnabled
 
 class BiscPhoneApp : BiscBaseApp() {
     override fun onCreate() {
         super.onCreate()
         migrateToAmoledBlackIfDefault()
+        if (!isAnyLauncherAliasEnabled(packageName)) {
+            baseConfig.appId = packageName
+            checkAppIconColor()
+        }
     }
 
     private fun migrateToAmoledBlackIfDefault() {
