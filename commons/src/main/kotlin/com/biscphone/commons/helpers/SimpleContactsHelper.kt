@@ -4,10 +4,17 @@ import android.content.Context
 import android.database.Cursor
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.LayerDrawable
+import androidx.core.content.res.ResourcesCompat
 import android.net.Uri
 import android.provider.ContactsContract.CommonDataKinds.Event
 import android.provider.ContactsContract.CommonDataKinds.Organization
@@ -36,6 +43,7 @@ import com.biscphone.commons.extensions.hasPermission
 import com.biscphone.commons.extensions.normalizePhoneNumber
 import com.biscphone.commons.extensions.queryCursor
 import com.biscphone.commons.models.PhoneNumber
+import java.util.Locale
 import com.biscphone.commons.models.SimpleContact
 
 class SimpleContactsHelper(val context: Context) {
@@ -283,11 +291,39 @@ class SimpleContactsHelper(val context: Context) {
     }
 
     companion object {
-        private val letterIconCache = LruCache<String, BitmapDrawable>(128)
+        private val letterIconCache = LruCache<String, BitmapDrawable>(192)
         private val glideAvatarOptions = RequestOptions()
             .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
             .centerCrop()
             .circleCrop()
+
+        // Curated muted pastel hues tailored for pitch-black AMOLED matte liquid glass
+        private val mattePastelPalette = intArrayOf(
+            0xFF67D5A4.toInt(), // Pastel Mint
+            0xFF7CC4FA.toInt(), // Pastel Sky
+            0xFFC4B0F5.toInt(), // Pastel Lavender
+            0xFFFF8A96.toInt(), // Pastel Coral
+            0xFFF2C58B.toInt(), // Toasted Biscuit
+            0xFFF5A3C7.toInt(), // Pastel Rose
+            0xFF7AE0D9.toInt(), // Pastel Aqua
+            0xFF9CB2FA.toInt()  // Pastel Periwinkle
+        )
+
+        private val unknownCallerNames = setOf(
+            "unknown",
+            "unknown caller",
+            "private number",
+            "no caller id",
+            "anonymous",
+            "-1"
+        )
+
+        @Volatile
+        private var cachedSemiBoldTypeface: Typeface? = null
+
+        fun clearAvatarCache() {
+            letterIconCache.evictAll()
+        }
     }
 
     fun loadContactImage(path: String, imageView: ImageView, placeholderName: String, placeholderImage: Drawable? = null) {
@@ -315,44 +351,200 @@ class SimpleContactsHelper(val context: Context) {
     }
 
     fun getCachedContactLetterDrawable(name: String): BitmapDrawable {
-        val letter = name.getNameLetter()
-        val colorIdx = Math.abs(name.hashCode()) % letterBackgroundColors.size
-        val size = context.resources.getDimension(R.dimen.normal_icon_size).toInt()
-        val cacheKey = "$letter|$colorIdx|$size"
+        val monogram = extractMonogram(name)
+        val size = getAvatarRenderSize()
+        val fontKey = "${context.baseConfig.fontType}|${context.baseConfig.fontName}"
+        val colorIdx = if (monogram != null) getDeterministicColorIndex(name) else -1
+        val cacheKey = "${monogram ?: "__person__"}|$colorIdx|$size|$fontKey"
         letterIconCache.get(cacheKey)?.let { return it }
 
-        val drawable = BitmapDrawable(context.resources, renderContactLetterBitmap(letter, colorIdx, size))
+        val bitmap = if (monogram != null) {
+            renderMatteGlassMonogramBitmap(monogram, mattePastelPalette[colorIdx], size)
+        } else {
+            renderNeutralPersonGlyphBitmap(size)
+        }
+        val drawable = BitmapDrawable(context.resources, bitmap)
         letterIconCache.put(cacheKey, drawable)
         return drawable
     }
 
     fun getContactLetterIcon(name: String): Bitmap {
-        val letter = name.getNameLetter()
-        val colorIdx = Math.abs(name.hashCode()) % letterBackgroundColors.size
-        val size = context.resources.getDimension(R.dimen.normal_icon_size).toInt()
-        return renderContactLetterBitmap(letter, colorIdx, size)
+        val monogram = extractMonogram(name)
+        val size = getAvatarRenderSize()
+        return if (monogram != null) {
+            renderMatteGlassMonogramBitmap(monogram, mattePastelPalette[getDeterministicColorIndex(name)], size)
+        } else {
+            renderNeutralPersonGlyphBitmap(size)
+        }
     }
 
-    private fun renderContactLetterBitmap(letter: String, colorIdx: Int, size: Int): Bitmap {
+    private fun getAvatarRenderSize(): Int {
+        val minPx = (56f * context.resources.displayMetrics.density).toInt()
+        return maxOf(context.resources.getDimensionPixelSize(R.dimen.normal_icon_size), minPx)
+    }
+
+    private fun getDeterministicColorIndex(name: String): Int {
+        val hash = name.trim().lowercase(Locale.getDefault()).hashCode()
+        val positive = if (hash == Int.MIN_VALUE) 0 else Math.abs(hash)
+        return positive % mattePastelPalette.size
+    }
+
+    private fun extractMonogram(rawName: String): String? {
+        val trimmed = rawName.trim()
+        if (trimmed.isEmpty()) return null
+        if (trimmed.lowercase(Locale.getDefault()) in unknownCallerNames) return null
+
+        val wordInitials = ArrayList<Char>(3)
+        val parts = trimmed.split(Regex("\\s+"))
+        for (part in parts) {
+            val firstLetter = part.firstOrNull { Character.isLetter(it) }
+            if (firstLetter != null) {
+                wordInitials.add(firstLetter.uppercaseChar())
+            }
+        }
+
+        return when {
+            wordInitials.isEmpty() -> null // Phone number or symbols only -> neutral person glyph
+            wordInitials.size == 1 -> wordInitials[0].toString()
+            else -> "${wordInitials.first()}${wordInitials.last()}"
+        }
+    }
+
+    private fun resolveMonogramTypeface(): Typeface {
+        val cfg = context.baseConfig
+        if (cfg.fontType == FONT_TYPE_BISCPHONE) {
+            cachedSemiBoldTypeface?.let { return it }
+            val loaded = try {
+                ResourcesCompat.getFont(context, R.font.space_grotesk_semibold)
+            } catch (_: Exception) {
+                null
+            } ?: FontHelper.getTypeface(context)
+            cachedSemiBoldTypeface = loaded
+            return loaded
+        }
+        return Typeface.create(FontHelper.getTypeface(context), Typeface.BOLD)
+    }
+
+    private fun renderMatteGlassMonogramBitmap(monogram: String, pastelColor: Int, size: Int): Bitmap {
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
+        val cx = size * 0.5f
+        val cy = size * 0.5f
+        val strokeWidth = (size * 0.028f).coerceAtLeast(2f)
+        val radius = (size * 0.5f) - strokeWidth * 0.5f
 
-        val circlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = letterBackgroundColors[colorIdx].toInt()
-        }
+        val r = Color.red(pastelColor)
+        val g = Color.green(pastelColor)
+        val b = Color.blue(pastelColor)
 
-        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = circlePaint.color.getContrastColor()
-            textAlign = Paint.Align.CENTER
-            textSize = size / 2f
+        // 1. Deep matte obsidian base disc
+        val basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF0F1218.toInt()
             style = Paint.Style.FILL
         }
+        canvas.drawCircle(cx, cy, radius, basePaint)
 
-        canvas.drawCircle(size / 2f, size / 2f, size / 2f, circlePaint)
+        // 2. Soft diagonal matte pastel glass wash (~22% -> ~11%)
+        val washPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            shader = LinearGradient(
+                0f, 0f, size.toFloat(), size.toFloat(),
+                Color.argb(56, r, g, b),
+                Color.argb(26, r, g, b),
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawCircle(cx, cy, radius, washPaint)
 
-        val xPos = size / 2f
-        val yPos = size / 2f - (textPaint.descent() + textPaint.ascent()) / 2f
-        canvas.drawText(letter, xPos, yPos, textPaint)
+        // 3. Crisp subtle luminous pastel glass rim
+        val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            this.strokeWidth = strokeWidth
+            shader = LinearGradient(
+                0f, 0f, 0f, size.toFloat(),
+                Color.argb(98, r, g, b),
+                Color.argb(36, r, g, b),
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawCircle(cx, cy, radius, rimPaint)
+
+        // 4. Smart 1- or 2-letter Space Grotesk monogram
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = pastelColor
+            textAlign = Paint.Align.CENTER
+            typeface = resolveMonogramTypeface()
+            textSize = size * if (monogram.length > 1) 0.37f else 0.44f
+            letterSpacing = if (monogram.length > 1) 0.04f else 0f
+            style = Paint.Style.FILL
+        }
+        val yPos = cy - (textPaint.descent() + textPaint.ascent()) * 0.5f
+        canvas.drawText(monogram, cx, yPos, textPaint)
+        return bitmap
+    }
+
+    private fun renderNeutralPersonGlyphBitmap(size: Int): Bitmap {
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val cx = size * 0.5f
+        val cy = size * 0.5f
+        val strokeWidth = (size * 0.028f).coerceAtLeast(2f)
+        val radius = (size * 0.5f) - strokeWidth * 0.5f
+
+        // 1. Matte dark frosted neutral circle
+        val basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF131720.toInt()
+            style = Paint.Style.FILL
+        }
+        canvas.drawCircle(cx, cy, radius, basePaint)
+
+        // 2. Subtle frosted top-to-bottom sheen
+        val sheenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            shader = LinearGradient(
+                0f, 0f, 0f, size.toFloat(),
+                0x1AFFFFFF,
+                0x06FFFFFF,
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawCircle(cx, cy, radius, sheenPaint)
+
+        // 3. Minimal person silhouette clipped cleanly to circle interior
+        val clipPath = Path().apply {
+            addCircle(cx, cy, radius - strokeWidth, Path.Direction.CW)
+        }
+        canvas.save()
+        canvas.clipPath(clipPath)
+
+        val glyphPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFAAB4C6.toInt()
+            style = Paint.Style.FILL
+        }
+        // Head
+        canvas.drawCircle(cx, size * 0.38f, size * 0.145f, glyphPaint)
+        // Smooth rounded shoulders
+        val shouldersRect = RectF(
+            size * 0.21f,
+            size * 0.58f,
+            size * 0.79f,
+            size * 1.04f
+        )
+        canvas.drawOval(shouldersRect, glyphPaint)
+        canvas.restore()
+
+        // 4. Crisp subtle neutral glass rim
+        val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            this.strokeWidth = strokeWidth
+            shader = LinearGradient(
+                0f, 0f, 0f, size.toFloat(),
+                0x36FFFFFF,
+                0x12FFFFFF,
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawCircle(cx, cy, radius, rimPaint)
         return bitmap
     }
 

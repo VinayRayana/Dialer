@@ -511,12 +511,10 @@ class CallActivity : SimpleActivity() {
 
             callerAvatar.apply {
                 if (avatarUri.isNullOrEmpty()) {
-                    val bgColor = getProperPrimaryColor()
-                    setBackgroundResource(R.drawable.circle_background)
-                    setImageResource(R.drawable.ic_person_vector)
-                    setPadding(resources.getDimensionPixelSize(R.dimen.activity_margin))
-                    applyColorFilter(bgColor.getContrastColor())
-                    background.applyColorFilter(bgColor)
+                    clearColorFilter()
+                    background = null
+                    setPadding(0)
+                    setImageDrawable(SimpleContactsHelper(this@CallActivity).getCachedContactLetterDrawable(resolvedName))
                 } else {
                     if (!isFinishing && !isDestroyed) {
                         clearColorFilter()

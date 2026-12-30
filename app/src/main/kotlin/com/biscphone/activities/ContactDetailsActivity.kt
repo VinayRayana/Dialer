@@ -316,14 +316,8 @@ class ContactDetailsActivity : SimpleActivity() {
 
     private fun loadHeroAvatar(photoUri: String, name: String) {
         if (!isDestroyed && !isFinishing) {
-            if (photoUri.isNotEmpty()) {
-                binding.contactHeroAvatar.setPadding(0, 0, 0, 0)
-                binding.contactHeroAvatar.background = null
-            } else {
-                val pad = (12 * resources.displayMetrics.density).toInt()
-                binding.contactHeroAvatar.setPadding(pad, pad, pad, pad)
-                binding.contactHeroAvatar.setBackgroundResource(R.drawable.bg_avatar_circle)
-            }
+            binding.contactHeroAvatar.setPadding(0, 0, 0, 0)
+            binding.contactHeroAvatar.background = null
             SimpleContactsHelper(this).loadContactImage(photoUri, binding.contactHeroAvatar, name)
         }
     }
