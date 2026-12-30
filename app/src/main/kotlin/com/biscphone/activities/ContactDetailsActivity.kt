@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.CallLog.Calls
+import android.provider.ContactsContract.CommonDataKinds
 import android.view.LayoutInflater
 import android.view.animation.OvershootInterpolator
 import com.biscphone.R
@@ -24,6 +25,7 @@ import com.biscphone.commons.extensions.getProperPrimaryColor
 import com.biscphone.commons.extensions.getProperTextColor
 import com.biscphone.commons.extensions.isContactBlocked
 import com.biscphone.commons.extensions.launchSendSMSIntent
+import com.biscphone.commons.extensions.normalizePhoneNumber
 import com.biscphone.commons.extensions.toast
 import com.biscphone.commons.extensions.unblockContact
 import com.biscphone.commons.extensions.updateTextColors
@@ -34,14 +36,17 @@ import com.biscphone.commons.helpers.PERMISSION_WRITE_CONTACTS
 import com.biscphone.commons.helpers.SMT_PRIVATE
 import com.biscphone.commons.helpers.SimpleContactsHelper
 import com.biscphone.commons.helpers.ensureBackgroundThread
+import com.biscphone.commons.models.PhoneNumber
 import com.biscphone.commons.models.contacts.Contact
 import com.biscphone.databinding.ActivityContactDetailsBinding
 import com.biscphone.databinding.ItemContactDetailInfoBinding
 import com.biscphone.databinding.ItemContactDetailPhoneBinding
 import com.biscphone.databinding.ItemContactDetailRecentBinding
 import com.biscphone.extensions.config
+import com.biscphone.extensions.startAddContactIntent
 import com.biscphone.extensions.startCallWithConfirmationCheck
 import com.biscphone.helpers.ContactLookupCache
+import com.biscphone.helpers.FastContactsLoader
 import com.biscphone.helpers.RecentsHelper
 import com.biscphone.models.RecentCall
 
@@ -51,11 +56,13 @@ class ContactDetailsActivity : SimpleActivity() {
         const val EXTRA_CONTACT_IS_PRIVATE = "extra_contact_is_private"
         const val EXTRA_PREVIEW_NAME = "extra_preview_name"
         const val EXTRA_PREVIEW_PHOTO = "extra_preview_photo"
+        const val EXTRA_UNSAVED_PHONE_NUMBER = "extra_unsaved_phone_number"
     }
 
     private val binding by viewBinding(ActivityContactDetailsBinding::inflate)
     private var contactRawId = -1
     private var isPrivateContact = false
+    private var unsavedPhoneNumber = ""
     private var currentContact: Contact? = null
     private var isBlocked = false
 
@@ -65,8 +72,9 @@ class ContactDetailsActivity : SimpleActivity() {
 
         contactRawId = intent.getIntExtra(EXTRA_CONTACT_RAW_ID, -1)
         isPrivateContact = intent.getBooleanExtra(EXTRA_CONTACT_IS_PRIVATE, false)
+        unsavedPhoneNumber = intent.getStringExtra(EXTRA_UNSAVED_PHONE_NUMBER).orEmpty()
 
-        if (contactRawId == -1) {
+        if (contactRawId == -1 && unsavedPhoneNumber.isBlank()) {
             finish()
             return
         }
@@ -185,6 +193,42 @@ class ContactDetailsActivity : SimpleActivity() {
     }
 
     private fun loadFullContact() {
+        if (contactRawId == -1 && unsavedPhoneNumber.isNotBlank()) {
+            // Check if the user just saved this number as a contact and returned
+            FastContactsLoader.getContacts(this) { contacts ->
+                val matched = contacts.firstOrNull { it.doesHavePhoneNumber(unsavedPhoneNumber) }
+                if (matched != null) {
+                    contactRawId = matched.rawId
+                    isPrivateContact = matched.source == SMT_PRIVATE
+                    loadSavedContactById()
+                } else {
+                    val formatted = if (config.formatPhoneNumbers) unsavedPhoneNumber.formatPhoneNumber() else unsavedPhoneNumber
+                    val previewName = intent.getStringExtra(EXTRA_PREVIEW_NAME).orEmpty().ifBlank { formatted }
+                    val synthetic = Contact(
+                        id = -1,
+                        firstName = previewName,
+                        phoneNumbers = arrayListOf(
+                            PhoneNumber(
+                                value = unsavedPhoneNumber,
+                                type = CommonDataKinds.Phone.TYPE_MOBILE,
+                                label = "",
+                                normalizedNumber = unsavedPhoneNumber.normalizePhoneNumber(),
+                                isPrimary = true
+                            )
+                        ),
+                        contactId = -1
+                    )
+                    currentContact = synthetic
+                    bindContact(synthetic)
+                    loadRecentActivity(synthetic)
+                }
+            }
+            return
+        }
+        loadSavedContactById()
+    }
+
+    private fun loadSavedContactById() {
         ensureBackgroundThread {
             val loaded = ContactsHelper(this).getContactWithId(contactRawId, isPrivateContact)
                 ?: ContactsHelper(this).getContactWithId(contactRawId, !isPrivateContact)
@@ -218,8 +262,19 @@ class ContactDetailsActivity : SimpleActivity() {
         binding.contactHeroSubtitle.beVisibleIf(subtitle.isNotEmpty())
         binding.contactHeroSubtitle.text = subtitle
 
-        // Favorite star icon in toolbar
-        updateFavoriteIcon(contact.starred == 1)
+        // Favorite star icon & saved-only menu actions in toolbar
+        val isUnsaved = contact.rawId == -1
+        binding.contactDetailsToolbar.menu.apply {
+            findItem(R.id.contact_favorite)?.isVisible = !isUnsaved
+            findItem(R.id.contact_delete)?.isVisible = !isUnsaved
+            findItem(R.id.contact_edit)?.title = getString(
+                if (isUnsaved) com.biscphone.commons.R.string.create_new_contact
+                else com.biscphone.commons.R.string.edit
+            )
+        }
+        if (!isUnsaved) {
+            updateFavoriteIcon(contact.starred == 1)
+        }
 
         // Block state in menu
         isContactBlocked(contact) { blocked ->
@@ -243,13 +298,17 @@ class ContactDetailsActivity : SimpleActivity() {
         bindExtraDetails(contact)
 
         // Source footer
-        val sourceText = when {
-            contact.source == SMT_PRIVATE -> getString(R.string.device_storage)
-            contact.source.isNotBlank() -> contact.source
-            else -> getString(R.string.device_storage)
+        if (contact.rawId == -1) {
+            binding.contactSourceFooter.beGone()
+        } else {
+            val sourceText = when {
+                contact.source == SMT_PRIVATE -> getString(R.string.device_storage)
+                contact.source.isNotBlank() -> contact.source
+                else -> getString(R.string.device_storage)
+            }
+            binding.contactSourceFooter.beVisible()
+            binding.contactSourceFooter.text = sourceText
         }
-        binding.contactSourceFooter.beVisible()
-        binding.contactSourceFooter.text = sourceText
 
         updateTextColors(binding.contactDetailsHolder)
         styleQuickActionIcons()
@@ -479,6 +538,10 @@ class ContactDetailsActivity : SimpleActivity() {
     }
 
     private fun openEditContact(contact: Contact) {
+        if (contact.rawId == -1 && unsavedPhoneNumber.isNotBlank()) {
+            startAddContactIntent(unsavedPhoneNumber)
+            return
+        }
         Intent(this, EditContactActivity::class.java).apply {
             putExtra(EditContactActivity.EXTRA_CONTACT_RAW_ID, contact.rawId)
             putExtra(EditContactActivity.EXTRA_CONTACT_IS_PRIVATE, contact.source == SMT_PRIVATE)

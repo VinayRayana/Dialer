@@ -34,6 +34,8 @@ import com.biscphone.extensions.runAfterAnimations
 import com.biscphone.extensions.startAddContactIntent
 import com.biscphone.extensions.startCallWithConfirmationCheck
 import com.biscphone.extensions.startContactDetailsIntent
+import com.biscphone.extensions.startUnsavedContactDetailsIntent
+import com.biscphone.helpers.FastContactsLoader
 import com.biscphone.helpers.RecentsHelper
 import com.biscphone.helpers.SwipeActionCallback
 import com.biscphone.interfaces.RefreshItemsListener
@@ -284,16 +286,11 @@ class RecentsFragment(
                     },
                     itemClick = {
                         val recentCall = it as RecentCall
-                        activity?.startCallWithConfirmationCheck(recentCall.phoneNumber, recentCall.name)
+                        openRecentCallDetails(recentCall)
                     },
                     profileIconClick = {
                         val recentCall = it as RecentCall
-                        val contact = findContactByCall(recentCall)
-                        if (contact != null) {
-                            activity?.startContactDetailsIntent(contact)
-                        } else {
-                            activity?.startAddContactIntent(recentCall.phoneNumber)
-                        }
+                        openRecentCallDetails(recentCall)
                     },
                     onSwipeCall = { recentCall ->
                         activity?.startCallWithConfirmationCheck(recentCall.phoneNumber, recentCall.name)
@@ -442,8 +439,22 @@ class RecentsFragment(
         return callLog
     }
 
+    private fun openRecentCallDetails(recentCall: RecentCall) {
+        val contact = findContactByCall(recentCall)
+        if (contact != null) {
+            activity?.startContactDetailsIntent(contact)
+        } else if (recentCall.phoneNumber.isNotBlank()) {
+            activity?.startUnsavedContactDetailsIntent(recentCall.phoneNumber, recentCall.name)
+        }
+    }
+
     private fun findContactByCall(recentCall: RecentCall): Contact? {
-        val contacts = (activity as MainActivity).cachedContacts
+        val cached = (activity as? MainActivity)?.cachedContacts
+        val contacts = if (!cached.isNullOrEmpty()) {
+            cached
+        } else {
+            FastContactsLoader.getCachedIfFresh(context).orEmpty()
+        }
         return contacts.find { it.name == recentCall.name && it.doesHavePhoneNumber(recentCall.phoneNumber) }
             ?: contacts.find { it.doesHavePhoneNumber(recentCall.phoneNumber) }
     }

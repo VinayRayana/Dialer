@@ -32,3 +32,11 @@ fun Activity.startContactDetailsIntent(contact: Contact) {
         startActivity(this)
     }
 }
+
+fun Activity.startUnsavedContactDetailsIntent(phoneNumber: String, displayName: String = "") {
+    Intent(this, ContactDetailsActivity::class.java).apply {
+        putExtra(ContactDetailsActivity.EXTRA_UNSAVED_PHONE_NUMBER, phoneNumber)
+        putExtra(ContactDetailsActivity.EXTRA_PREVIEW_NAME, displayName.ifBlank { phoneNumber })
+        startActivity(this)
+    }
+}
