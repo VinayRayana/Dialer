@@ -1,11 +1,14 @@
 *.iml
 *.aab
+*.apk
+*.jks
+*.keystore
 .gradle
 /local.properties
 /.idea/
 .DS_Store
 build/
 /captures
-keystore.jks
 keystore.properties
+hs_err_pid*.log
 .kotlin/

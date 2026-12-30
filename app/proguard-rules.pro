@@ -1,23 +1,32 @@
-# Keep `Companion` object fields of serializable classes.
-# This avoids serializer lookup through `getDeclaredClasses` as done for named companion objects.
+# Keep `Companion` object fields and serializers of kotlinx.serialization classes
 -if @kotlinx.serialization.Serializable class **
 -keepclassmembers class <1> {
     static <1>$Companion Companion;
 }
 
-# Keep `serializer()` on companion objects (both default and named) of serializable classes.
--if @kotlinx.serialization.Serializable class ** {
-    static **$* *;
-}
--keepclassmembers class <2>$<3> {
+-if @kotlinx.serialization.Serializable class **
+-keepclassmembers class <1>$Companion {
     kotlinx.serialization.KSerializer serializer(...);
 }
 
-# Keep `INSTANCE.serializer()` of serializable objects.
--if @kotlinx.serialization.Serializable class ** {
+-if @kotlinx.serialization.Serializable class **
+-keepclassmembers class <1> {
     public static ** INSTANCE;
 }
--keepclassmembers class <1> {
-    public static <1> INSTANCE;
-    kotlinx.serialization.KSerializer serializer(...);
+
+# Keep EventBus @Subscribe methods & event models
+-keepattributes *Annotation*
+-keepclassmembers class * {
+    @org.greenrobot.eventbus.Subscribe <methods>;
 }
+-keep enum org.greenrobot.eventbus.ThreadMode { *; }
+-keep class com.biscphone.models.** { *; }
+
+# Keep ViewPager.mScroller accessed via reflection in SwipeAwareViewPager
+-keepclassmembers class androidx.viewpager.widget.ViewPager {
+    android.widget.Scroller mScroller;
+}
+
+# Keep custom views & launcher activity aliases
+-keep class com.biscphone.views.** { *; }
+-keep class com.biscphone.activities.SplashActivity { *; }
