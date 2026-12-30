@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/about_coordinator"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
@@ -43,26 +44,45 @@
                 android:id="@+id/about_hero_card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
+                android:layout_marginBottom="14dp"
                 android:background="@drawable/bg_glass_section_card"
                 android:elevation="6dp"
                 android:gravity="center_horizontal"
                 android:orientation="vertical"
                 android:paddingHorizontal="24dp"
-                android:paddingVertical="28dp">
+                android:paddingVertical="26dp">
 
-                <ImageView
-                    android:id="@+id/about_app_icon"
-                    android:layout_width="82dp"
-                    android:layout_height="82dp"
-                    android:contentDescription="@string/app_name"
-                    android:src="@mipmap/ic_launcher" />
+                <FrameLayout
+                    android:id="@+id/about_icon_container"
+                    android:layout_width="86dp"
+                    android:layout_height="86dp"
+                    android:clickable="true"
+                    android:focusable="true">
+
+                    <ImageView
+                        android:id="@+id/about_app_icon"
+                        android:layout_width="82dp"
+                        android:layout_height="82dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="@string/app_name"
+                        android:src="@mipmap/ic_launcher" />
+
+                    <ImageView
+                        android:id="@+id/about_crack_overlay"
+                        android:layout_width="82dp"
+                        android:layout_height="82dp"
+                        android:layout_gravity="center"
+                        android:alpha="0"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_biscuit_crack_1" />
+
+                </FrameLayout>
 
                 <com.biscphone.commons.views.MyTextView
                     android:id="@+id/about_app_name"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
+                    android:layout_marginTop="14dp"
                     android:fontFamily="@font/space_grotesk_semibold"
                     android:text="@string/app_name"
                     android:textSize="23sp" />
@@ -73,11 +93,28 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:background="@drawable/bg_pill_badge_sim1"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:fontFamily="@font/space_grotesk_medium"
                     android:paddingHorizontal="12dp"
                     android:paddingVertical="3dp"
                     android:textColor="@color/pastel_mint_light"
                     android:textSize="11sp" />
+
+                <com.biscphone.commons.views.MyTextView
+                    android:id="@+id/about_biscuit_badge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_biscuit_badge"
+                    android:fontFamily="@font/space_grotesk_semibold"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="4dp"
+                    android:textColor="#F2C58B"
+                    android:textSize="11sp"
+                    android:visibility="gone"
+                    tools:text="BiscuitBreaker Certified • 3 broken"
+                    tools:visibility="visible" />
 
                 <com.biscphone.commons.views.MyTextView
                     android:id="@+id/about_app_tagline"
@@ -88,6 +125,64 @@
                     android:gravity="center"
                     android:text="@string/about_tagline"
                     android:textSize="13sp" />
+
+            </LinearLayout>
+
+            <!-- Secret Unlockable Toasted Biscuit Accent Card (hidden until discovered) -->
+            <LinearLayout
+                android:id="@+id/about_toasted_theme_card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp"
+                android:background="@drawable/bg_glass_section_card"
+                android:clickable="true"
+                android:elevation="4dp"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="18dp"
+                android:paddingVertical="14dp"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <View
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:background="@drawable/bg_toasted_swatch" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_marginEnd="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <com.biscphone.commons.views.MyTextView
+                        android:id="@+id/about_toasted_theme_title"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/space_grotesk_semibold"
+                        android:text="@string/toasted_biscuit_theme_title"
+                        android:textSize="14sp" />
+
+                    <com.biscphone.commons.views.MyTextView
+                        android:id="@+id/about_toasted_theme_subtitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:alpha="0.6"
+                        android:text="@string/toasted_biscuit_theme_subtitle"
+                        android:textSize="11.5sp" />
+
+                </LinearLayout>
+
+                <com.biscphone.commons.views.MyMaterialSwitch
+                    android:id="@+id/about_toasted_theme_switch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:clickable="false"
+                    android:focusable="false" />
 
             </LinearLayout>
 
@@ -149,4 +244,13 @@
 
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
+
+    <!-- Pastel Crumb Particle Overlay -->
+    <com.biscphone.views.CrumbBurstView
+        android:id="@+id/about_crumb_burst"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:elevation="20dp"
+        android:visibility="gone" />
+
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

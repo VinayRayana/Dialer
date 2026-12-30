@@ -9,6 +9,7 @@ import android.util.AttributeSet
 import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.ItemTouchHelper
 import com.biscphone.commons.extensions.baseConfig
+import com.biscphone.commons.extensions.getProperTextColor
 import com.biscphone.commons.extensions.beGone
 import com.biscphone.commons.extensions.beGoneIf
 import com.biscphone.commons.extensions.beVisible
@@ -150,6 +151,16 @@ class RecentsFragment(
 
     override fun onSearchClosed() {
         searchQuery = null
+        com.biscphone.helpers.BiscuitEasterEgg.applySearchPlaceholder(
+            context = context,
+            textView = binding.recentsPlaceholder,
+            query = null,
+            defaultText = context.getString(
+                if (context.hasPermission(PERMISSION_READ_CALL_LOG)) R.string.no_previous_calls
+                else R.string.could_not_access_the_call_history
+            ),
+            defaultColor = context.getProperTextColor()
+        )
         showOrHidePlaceholder(allRecentCalls.isEmpty())
         recentsAdapter?.updateItems(allRecentCalls)
     }
@@ -176,6 +187,15 @@ class RecentsFragment(
 
             prepareCallLog(recentCalls) {
                 activity?.runOnUiThread {
+                    if (recentCalls.isEmpty()) {
+                        com.biscphone.helpers.BiscuitEasterEgg.applySearchPlaceholder(
+                            context = context,
+                            textView = binding.recentsPlaceholder,
+                            query = fixedText,
+                            defaultText = context.getString(R.string.no_previous_calls),
+                            defaultColor = context.getProperTextColor()
+                        )
+                    }
                     showOrHidePlaceholder(recentCalls.isEmpty())
                     recentsAdapter?.updateItems(it, fixedText)
                 }

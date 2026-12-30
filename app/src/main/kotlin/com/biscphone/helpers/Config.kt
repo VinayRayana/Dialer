@@ -138,4 +138,20 @@ class Config(context: Context) : BaseConfig(context) {
     var alwaysShowFullscreen: Boolean
         get() = prefs.getBoolean(ALWAYS_SHOW_FULLSCREEN, false)
         set(alwaysShowFullscreen) = prefs.edit().putBoolean(ALWAYS_SHOW_FULLSCREEN, alwaysShowFullscreen).apply()
+
+    var isBiscuitBreakerUnlocked: Boolean
+        get() = prefs.getBoolean(BISCUIT_BREAKER_UNLOCKED, false)
+        set(unlocked) = prefs.edit().putBoolean(BISCUIT_BREAKER_UNLOCKED, unlocked).apply()
+
+    var biscuitsBrokenCount: Int
+        get() = prefs.getInt(BISCUITS_BROKEN_COUNT, 0)
+        set(count) = prefs.edit().putInt(BISCUITS_BROKEN_COUNT, count).apply()
+
+    var isToastedBiscuitThemeActive: Boolean
+        get() = prefs.getBoolean(TOASTED_BISCUIT_THEME_ACTIVE, false)
+        set(active) = prefs.edit().putBoolean(TOASTED_BISCUIT_THEME_ACTIVE, active).apply()
+
+    var preBiscuitPrimaryColor: Int
+        get() = prefs.getInt(PRE_BISCUIT_PRIMARY_COLOR, 0xFF67D5A4.toInt())
+        set(color) = prefs.edit().putInt(PRE_BISCUIT_PRIMARY_COLOR, color).apply()
 }

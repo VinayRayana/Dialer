@@ -19,6 +19,11 @@ const val DIALPAD_VIBRATION = "dialpad_vibration"
 const val DIALPAD_BEEPS = "dialpad_beeps"
 const val HIDE_DIALPAD_NUMBERS = "hide_dialpad_numbers"
 const val ALWAYS_SHOW_FULLSCREEN = "always_show_fullscreen"
+const val BISCUIT_BREAKER_UNLOCKED = "biscuit_breaker_unlocked"
+const val BISCUITS_BROKEN_COUNT = "biscuits_broken_count"
+const val TOASTED_BISCUIT_THEME_ACTIVE = "toasted_biscuit_theme_active"
+const val PRE_BISCUIT_PRIMARY_COLOR = "pre_biscuit_primary_color"
+const val TOASTED_BISCUIT_COLOR = 0xFFF2C58B.toInt()
 
 const val ALL_TABS_MASK = TAB_CONTACTS or TAB_CALL_HISTORY
 

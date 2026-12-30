@@ -11,6 +11,7 @@ import com.biscphone.adapters.ContactsAdapter
 import com.biscphone.adapters.FavoritesHeaderAdapter
 import com.biscphone.commons.extensions.areSystemAnimationsEnabled
 import com.biscphone.commons.extensions.baseConfig
+import com.biscphone.commons.extensions.getProperTextColor
 import com.biscphone.commons.extensions.beGone
 import com.biscphone.commons.extensions.beVisible
 import com.biscphone.commons.extensions.beVisibleIf
@@ -223,6 +224,13 @@ class ContactsFragment(context: Context, attributeSet: AttributeSet) :
     }
 
     override fun onSearchClosed() {
+        com.biscphone.helpers.BiscuitEasterEgg.applySearchPlaceholder(
+            context = context,
+            textView = binding.fragmentPlaceholder,
+            query = null,
+            defaultText = context.getString(R.string.no_contacts_found),
+            defaultColor = context.getProperTextColor()
+        )
         binding.fragmentPlaceholder.beVisibleIf(allContacts.isEmpty())
         favoritesHeaderAdapter?.updateFavorites(favoriteContacts, isVisible = true)
         contactsAdapter?.updateItems(allContacts)
@@ -255,6 +263,15 @@ class ContactsFragment(context: Context, attributeSet: AttributeSet) :
             !getProperText(nameToDisplay, shouldNormalize).startsWith(fixedText, true) && !nameToDisplay.contains(fixedText, true)
         }
 
+        if (filtered.isEmpty()) {
+            com.biscphone.helpers.BiscuitEasterEgg.applySearchPlaceholder(
+                context = context,
+                textView = binding.fragmentPlaceholder,
+                query = fixedText,
+                defaultText = context.getString(R.string.no_contacts_found),
+                defaultColor = context.getProperTextColor()
+            )
+        }
         binding.fragmentPlaceholder.beVisibleIf(filtered.isEmpty())
         favoritesHeaderAdapter?.updateFavorites(favoriteContacts, isVisible = false)
         contactsAdapter?.updateItems(filtered, fixedText)

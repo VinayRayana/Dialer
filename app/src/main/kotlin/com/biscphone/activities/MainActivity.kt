@@ -118,6 +118,7 @@ class MainActivity : SimpleActivity() {
         updateMenuColors()
         val dialpadIcon = resources.getColoredDrawableWithColor(R.drawable.ic_dialpad_vector, getColor(R.color.text_on_pastel))
         binding.mainDialpadButton.setImageDrawable(dialpadIcon)
+        binding.mainDialpadButton.background?.mutate()?.setTint(getProperPrimaryColor())
 
         updateTextColors(binding.mainHolder)
         setupTabColors()
