@@ -187,7 +187,7 @@ class CustomizationActivity : BaseSimpleActivity() {
                     textColorId = R.color.theme_dark_text_color,
                     backgroundColorId = R.color.theme_dark_background_color,
                     primaryColorId = R.color.color_primary,
-                    appIconColorId = R.color.md_green_700
+                    appIconColorId = R.color.md_green_900
                 )
             )
             put(THEME_CUSTOM, MyTheme(R.string.custom, 0, 0, 0, 0))

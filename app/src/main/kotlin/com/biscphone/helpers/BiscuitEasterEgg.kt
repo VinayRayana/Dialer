@@ -10,6 +10,7 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import com.biscphone.R
 import com.biscphone.commons.extensions.adjustAlpha
+import com.biscphone.commons.extensions.checkAppIconColor
 import com.biscphone.commons.extensions.darkenColor
 import com.biscphone.extensions.config
 
@@ -74,17 +75,23 @@ object BiscuitEasterEgg {
             cfg.textColor = TOASTED_BISCUIT_TEXT_COLOR
             cfg.primaryColor = TOASTED_BISCUIT_COLOR
             cfg.accentColor = TOASTED_BISCUIT_COLOR
+            cfg.appIconColor = context.getColor(com.biscphone.commons.R.color.md_amber_700)
             cfg.isToastedBiscuitThemeActive = true
         } else {
             val restorePrimary = cfg.preBiscuitPrimaryColor.takeIf { it != 0 && it != TOASTED_BISCUIT_COLOR }
                 ?: context.getColor(R.color.pastel_mint)
-            val restoreText = cfg.preBiscuitTextColor.takeIf { it != 0 && it != TOASTED_BISCUIT_TEXT_COLOR }
+            val restoreText = cfg.preBiscuitTextColor.takeIf { it != 0 && it != TOASTED_BISCUIT_COLOR }
                 ?: 0xFFF2F4F8.toInt()
             cfg.textColor = restoreText
             cfg.primaryColor = restorePrimary
             cfg.accentColor = restorePrimary
+            cfg.appIconColor = context.getColor(com.biscphone.commons.R.color.md_green_900)
             cfg.isToastedBiscuitThemeActive = false
         }
+        if (cfg.appId.isEmpty()) {
+            cfg.appId = context.packageName
+        }
+        context.checkAppIconColor()
     }
 
     /**

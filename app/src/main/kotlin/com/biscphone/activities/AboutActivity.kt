@@ -92,6 +92,9 @@ class AboutActivity : SimpleActivity() {
         binding.aboutAppVersion.setTextColor(primary)
         binding.aboutBiscuitBadge.setTextColor(TOASTED_BISCUIT_COLOR)
         binding.aboutToastedThemeSwitch.isChecked = config.isToastedBiscuitThemeActive
+        binding.aboutAppIcon.setImageResource(
+            if (config.isToastedBiscuitThemeActive) R.mipmap.ic_launcher_amber else R.mipmap.ic_launcher
+        )
     }
 
     private fun handleBiscuitTap() {
