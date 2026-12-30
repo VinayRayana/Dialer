@@ -64,6 +64,9 @@ import com.biscphone.models.CallLogItem
 import com.biscphone.models.RecentCall
 import org.joda.time.DateTime
 import java.util.Locale
+import java.util.TimeZone
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 
 class RecentCallsAdapter(
     activity: SimpleActivity,
@@ -83,23 +86,28 @@ class RecentCallsAdapter(
     private lateinit var outgoingCallIcon: Drawable
     private lateinit var incomingCallIcon: Drawable
     private lateinit var incomingMissedCallIcon: Drawable
+    private lateinit var sim1PillDrawable: Drawable
+    private var sim1TextColor: Int = activity.getProperPrimaryColor()
+    private var sim2TextColor: Int = resources.getColor(R.color.sim_2_pill_text, activity.theme)
+    private var simNeutralTextColor: Int = resources.getColor(R.color.sim_neutral_pill_text, activity.theme)
+    private val simpleContactsHelper = SimpleContactsHelper(activity)
     var fontSize: Float = activity.getTextSize()
     private val areMultipleSIMsAvailable = activity.areMultipleSIMsAvailable()
     private var missedCallColor = resources.getColor(R.color.color_missed_call)
     private var secondaryTextColor = textColor.adjustAlpha(0.6f)
     private var textToHighlight = ""
     private var durationPadding = resources.getDimension(R.dimen.normal_margin).toInt()
-    private var phoneNumberUtilInstance: PhoneNumberUtil = PhoneNumberUtil.getInstance()
-    private var phoneNumberOfflineGeocoderInstance: PhoneNumberOfflineGeocoder = PhoneNumberOfflineGeocoder.getInstance()
     private val cachedSimColors = HashMap<Pair<Int,Int>, Int>()
-    private val cachedLocations = HashMap<String, String>()
     private val cachedDisplayDates = HashMap<String, String>()
+    private val cachedFormattedNumbers = HashMap<String, String>()
+    private val cachedDurations = HashMap<Int, String>()
     private var todayDayCode: String = DateTime.now().millis.getDayCode()
     private var yesterdayDayCode: String = DateTime.now().minusDays(1).millis.getDayCode()
     private val defaultLocale: Locale = Locale.getDefault()
     private val defaultCountryCode: String = defaultLocale.country
     private val defaultDisplayCountry: String = defaultLocale.displayCountry
     private var formatPhoneNumbersPref: Boolean = activity.config.formatPhoneNumbers
+    private var use24HourFormatPref: Boolean = baseConfig.use24HourFormat
 
     init {
         initDrawables()
@@ -214,7 +222,11 @@ class RecentCallsAdapter(
         holder.itemView.translationY = 0f
         if (!activity.isDestroyed && !activity.isFinishing) {
             if (holder is RecentCallViewHolder) {
-                Glide.with(activity).clear(holder.binding.itemRecentsImage)
+                val img = holder.binding.itemRecentsImage
+                if (img.getTag(com.biscphone.commons.R.id.item_contact_image) == Boolean::class.java) {
+                    Glide.with(activity).clear(img)
+                    img.setTag(com.biscphone.commons.R.id.item_contact_image, null)
+                }
             }
         }
     }
@@ -246,6 +258,14 @@ class RecentCallsAdapter(
         secondaryTextColor = textColor.adjustAlpha(0.6f)
 
         val outgoingCallColor = activity.getProperPrimaryColor()
+        sim1TextColor = outgoingCallColor
+        sim1PillDrawable = com.biscphone.helpers.BiscuitEasterEgg.createSoftPillDrawable(
+            primaryColor = outgoingCallColor,
+            cornerRadiusPx = 10f * resources.displayMetrics.density
+        )
+        sim2TextColor = resources.getColor(R.color.sim_2_pill_text, theme)
+        simNeutralTextColor = resources.getColor(R.color.sim_neutral_pill_text, theme)
+
         val incomingCallColor = resources.getColor(R.color.color_incoming_call, theme)
         outgoingCallIcon = resources.getColoredDrawableWithColor(R.drawable.ic_call_made_vector, outgoingCallColor)
         incomingCallIcon = resources.getColoredDrawableWithColor(R.drawable.ic_call_received_vector, incomingCallColor)
@@ -376,12 +396,33 @@ class RecentCallsAdapter(
         todayDayCode = now.millis.getDayCode()
         yesterdayDayCode = now.minusDays(1).millis.getDayCode()
         formatPhoneNumbersPref = activity.config.formatPhoneNumbers
+        use24HourFormatPref = baseConfig.use24HourFormat
 
         val highlightChanged = textToHighlight != highlightText
         textToHighlight = highlightText
         submitList(newItems, resetScrollToTop = resetScrollToTop)
         if (highlightChanged) {
             finishActMode()
+        }
+    }
+
+    private fun formatTimeFast(timestampMs: Long): String {
+        val tzOffset = TimeZone.getDefault().getOffset(timestampMs)
+        val localMillis = timestampMs + tzOffset
+        val dayMillis = Math.floorMod(localMillis, 86_400_000L)
+        val totalMinutes = (dayMillis / 60_000L).toInt()
+        val hour24 = totalMinutes / 60
+        val minute = totalMinutes % 60
+        return if (use24HourFormatPref) {
+            "%02d:%02d".format(Locale.ENGLISH, hour24, minute)
+        } else {
+            val hour12 = when {
+                hour24 == 0 -> 12
+                hour24 > 12 -> hour24 - 12
+                else -> hour24
+            }
+            val suffix = if (hour24 < 12) "AM" else "PM"
+            "%d:%02d %s".format(Locale.ENGLISH, hour12, minute, suffix)
         }
     }
 
@@ -513,7 +554,8 @@ class RecentCallsAdapter(
                 val name = cachedEntry?.name?.takeIf { it.isNotBlank() } ?: call.name
                 val formatPhoneNumbers = formatPhoneNumbersPref
                 var nameToShow = if (name == call.phoneNumber && formatPhoneNumbers) {
-                    SpannableString(name.formatPhoneNumber())
+                    val formatted = cachedFormattedNumbers.getOrPut(name) { name.formatPhoneNumber() }
+                    SpannableString(formatted)
                 } else {
                     SpannableString(name)
                 }
@@ -554,7 +596,7 @@ class RecentCallsAdapter(
                     text = if (refreshItemsListener == null) {
                         call.startTS.formatDateOrTime(context, hideTimeOnOtherDays = false, showCurrentYear = false, hideTodaysDate = false)
                     } else {
-                        call.startTS.formatTime(activity)
+                        formatTimeFast(call.startTS)
                     }
 
                     setTextColor(if (call.type == Calls.MISSED_TYPE) missedCallColor else secondaryTextColor)
@@ -569,38 +611,39 @@ class RecentCallsAdapter(
                 }
 
                 itemRecentsDuration.apply {
-                    text = context.formatSecondsToShortTimeString(call.duration)
-                    setTextColor(textColor)
-                    beVisibleIf(shouldShowDuration)
-                    setTextSize(TypedValue.COMPLEX_UNIT_PX, currentFontSize * 0.8f)
-                    if (!showOverflowMenu) {
-                        itemRecentsDuration.setPadding(0, 0, durationPadding, 0)
+                    if (shouldShowDuration) {
+                        text = cachedDurations.getOrPut(call.duration) {
+                            context.formatSecondsToShortTimeString(call.duration)
+                        }
+                        setTextColor(textColor)
+                        setTextSize(TypedValue.COMPLEX_UNIT_PX, currentFontSize * 0.8f)
+                        if (!showOverflowMenu) {
+                            itemRecentsDuration.setPadding(0, 0, durationPadding, 0)
+                        }
                     }
+                    beVisibleIf(shouldShowDuration)
                 }
 
                 itemRecentsLocation.apply {
                     val hasContact = cachedEntry != null
-                    val location = if (call.isUnknownNumber || call.phoneNumber.isBlank()) {
+                    val rawNumber = call.phoneNumber
+                    val cachedLocation = if (call.isUnknownNumber || rawNumber.isBlank()) {
                         ""
                     } else {
-                        cachedLocations.getOrPut(call.phoneNumber) {
-                            val parsed = try {
-                                phoneNumberUtilInstance.parse(call.phoneNumber, defaultCountryCode)
-                            } catch (_: NumberParseException) {
-                                null
-                            }
-                            if (parsed != null && parsed.countryCodeSource != Phonenumber.PhoneNumber.CountryCodeSource.FROM_DEFAULT_COUNTRY) {
-                                phoneNumberOfflineGeocoderInstance
-                                    .getDescriptionForNumber(parsed, defaultLocale, defaultCountryCode)
-                                    .orEmpty()
-                            } else {
-                                ""
-                            }
+                        val existing = globalLocationCache[rawNumber]
+                        if (existing != null) {
+                            existing
+                        } else if (rawNumber.startsWith("+")) {
+                            // Resolve international caller location off the UI thread so scrolling stays 120fps
+                            scheduleLocationLookup(rawNumber, defaultLocale, defaultCountryCode, this, hasContact, defaultDisplayCountry)
+                            ""
+                        } else {
+                            ""
                         }
                     }
 
-                    val showLocation = location.isNotEmpty() && (location != defaultDisplayCountry || !hasContact)
-                    text = location
+                    val showLocation = cachedLocation.isNotEmpty() && (cachedLocation != defaultDisplayCountry || !hasContact)
+                    text = cachedLocation
                     setTextColor(textColor)
                     setTextSize(TypedValue.COMPLEX_UNIT_PX, currentFontSize * 0.8f)
                     beVisibleIf(showLocation)
@@ -609,29 +652,23 @@ class RecentCallsAdapter(
                 itemRecentsSimId.beVisibleIf(areMultipleSIMsAvailable && call.simID != -1)
                 if (areMultipleSIMsAvailable && call.simID != -1) {
                     itemRecentsSimId.text = "SIM ${call.simID}"
-                    val theme = root.context.theme
-                    val res = root.context.resources
                     when (call.simID) {
                         1 -> {
-                            val primary = activity.getProperPrimaryColor()
-                            itemRecentsSimId.background = com.biscphone.helpers.BiscuitEasterEgg.createSoftPillDrawable(
-                                primaryColor = primary,
-                                cornerRadiusPx = 10f * res.displayMetrics.density
-                            )
-                            itemRecentsSimId.setTextColor(primary)
+                            itemRecentsSimId.background = sim1PillDrawable
+                            itemRecentsSimId.setTextColor(sim1TextColor)
                         }
                         2 -> {
                             itemRecentsSimId.setBackgroundResource(R.drawable.bg_pill_badge_sim2)
-                            itemRecentsSimId.setTextColor(res.getColor(R.color.sim_2_pill_text, theme))
+                            itemRecentsSimId.setTextColor(sim2TextColor)
                         }
                         else -> {
                             itemRecentsSimId.setBackgroundResource(R.drawable.bg_pill_badge_neutral)
-                            itemRecentsSimId.setTextColor(res.getColor(R.color.sim_neutral_pill_text, theme))
+                            itemRecentsSimId.setTextColor(simNeutralTextColor)
                         }
                     }
                 }
 
-                SimpleContactsHelper(root.context).loadContactImage(call.photoUri, itemRecentsImage, call.name)
+                simpleContactsHelper.loadContactImage(call.photoUri, itemRecentsImage, call.name)
 
                 itemRecentsImage.apply {
                     if (profileIconClick != null) {
@@ -660,13 +697,11 @@ class RecentCallsAdapter(
                 itemRecentsType.setImageDrawable(drawable)
 
                 overflowMenuIcon.beVisibleIf(showOverflowMenu)
-                overflowMenuIcon.drawable.apply {
-                    mutate()
-                    setTint(activity.getProperTextColor())
-                }
-
-                overflowMenuIcon.setOnClickListener {
-                    showPopupMenu(overflowMenuAnchor, call)
+                if (showOverflowMenu) {
+                    overflowMenuIcon.applyColorFilter(textColor)
+                    overflowMenuIcon.setOnClickListener {
+                        showPopupMenu(overflowMenuAnchor, call)
+                    }
                 }
             }
         }
@@ -702,5 +737,48 @@ class RecentCallsAdapter(
     companion object {
         private const val VIEW_TYPE_DATE = 0
         private const val VIEW_TYPE_CALL = 1
+
+        private val globalLocationCache = ConcurrentHashMap<String, String>(256)
+        private val pendingLookups = ConcurrentHashMap.newKeySet<String>()
+        private val geocodeExecutor = Executors.newSingleThreadExecutor { r ->
+            Thread(r, "BiscPhone-Geocode").apply { priority = Thread.MIN_PRIORITY }
+        }
+
+        private fun scheduleLocationLookup(
+            rawNumber: String,
+            locale: Locale,
+            countryCode: String,
+            targetView: android.widget.TextView,
+            hasContact: Boolean,
+            displayCountry: String
+        ) {
+            targetView.tag = rawNumber
+            if (!pendingLookups.add(rawNumber)) return
+            geocodeExecutor.execute {
+                val resolved = try {
+                    val util = PhoneNumberUtil.getInstance()
+                    val parsed = util.parse(rawNumber, countryCode)
+                    if (parsed != null && parsed.countryCodeSource != Phonenumber.PhoneNumber.CountryCodeSource.FROM_DEFAULT_COUNTRY) {
+                        PhoneNumberOfflineGeocoder.getInstance()
+                            .getDescriptionForNumber(parsed, locale, countryCode)
+                            .orEmpty()
+                    } else {
+                        ""
+                    }
+                } catch (_: Exception) {
+                    ""
+                }
+                globalLocationCache[rawNumber] = resolved
+                pendingLookups.remove(rawNumber)
+                if (resolved.isNotEmpty() && (resolved != displayCountry || !hasContact)) {
+                    targetView.post {
+                        if (targetView.tag == rawNumber) {
+                            targetView.text = resolved
+                            targetView.beVisibleIf(true)
+                        }
+                    }
+                }
+            }
+        }
     }
 }

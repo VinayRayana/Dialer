@@ -144,6 +144,9 @@ abstract class BaseSimpleActivity : EdgeToEdgeActivity() {
     var configItemsToExport = LinkedHashMap<String, Any>()
     private var appliedFontType = -1
     private var appliedFontName = ""
+    private var appliedThemeId = -1
+    private var appliedBackgroundColor = Int.MIN_VALUE
+    private var lastRecentsIconKey = ""
 
     private lateinit var backCallback: OnBackPressedCallback
 
@@ -186,7 +189,9 @@ abstract class BaseSimpleActivity : EdgeToEdgeActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         if (useDynamicTheme) {
-            setTheme(getThemeId(showTransparentTop = true))
+            val themeId = getThemeId(showTransparentTop = true)
+            setTheme(themeId)
+            appliedThemeId = themeId
         }
 
         installFontInflaterFactory()
@@ -225,8 +230,16 @@ abstract class BaseSimpleActivity : EdgeToEdgeActivity() {
             return
         }
         if (useDynamicTheme) {
-            setTheme(getThemeId(showTransparentTop = true))
-            updateBackgroundColor(getProperBackgroundColor())
+            val nextThemeId = getThemeId(showTransparentTop = true)
+            if (nextThemeId != appliedThemeId) {
+                setTheme(nextThemeId)
+                appliedThemeId = nextThemeId
+            }
+            val nextBg = getProperBackgroundColor()
+            if (nextBg != appliedBackgroundColor) {
+                updateBackgroundColor(nextBg)
+                appliedBackgroundColor = nextBg
+            }
         }
 
         updateRecentsAppIcon()
@@ -340,10 +353,16 @@ abstract class BaseSimpleActivity : EdgeToEdgeActivity() {
                 return
             }
 
+            val color = baseConfig.primaryColor
+            val key = "$currentAppIconColorIndex|$color"
+            if (key == lastRecentsIconKey) {
+                return
+            }
+            lastRecentsIconKey = key
+
             val recentsIcon =
                 BitmapFactory.decodeResource(resources, appIconIDs[currentAppIconColorIndex])
             val title = getAppLauncherName()
-            val color = baseConfig.primaryColor
 
             val description = ActivityManager.TaskDescription(title, recentsIcon, color)
             setTaskDescription(description)

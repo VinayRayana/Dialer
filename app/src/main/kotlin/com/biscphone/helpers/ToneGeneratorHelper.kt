@@ -9,42 +9,62 @@ import android.os.Looper
 
 class ToneGeneratorHelper(context: Context, private val minToneLengthMs: Long) {
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-    private val toneGenerator: ToneGenerator? = try {
-        ToneGenerator(DIAL_TONE_STREAM_TYPE, TONE_RELATIVE_VOLUME)
-    } catch (ignored: Exception) {
-        null
-    }
-
+    private val handler = Handler(Looper.getMainLooper())
+    private var toneGenerator: ToneGenerator? = null
+    private var released = false
     private var toneStartTimeMs = 0L
 
+    private fun getOrCreateGenerator(): ToneGenerator? {
+        if (released) return null
+        if (toneGenerator == null) {
+            toneGenerator = try {
+                ToneGenerator(DIAL_TONE_STREAM_TYPE, TONE_RELATIVE_VOLUME)
+            } catch (_: Exception) {
+                null
+            }
+        }
+        return toneGenerator
+    }
+
     private fun isSilent(): Boolean {
-        return audioManager.ringerMode in arrayOf(AudioManager.RINGER_MODE_SILENT, AudioManager.RINGER_MODE_VIBRATE)
+        val mode = audioManager.ringerMode
+        return mode == AudioManager.RINGER_MODE_SILENT || mode == AudioManager.RINGER_MODE_VIBRATE
     }
 
     fun startTone(char: Char) {
-        toneStartTimeMs = System.currentTimeMillis()
-        startTone(charToTone[char] ?: -1)
-    }
-
-    private fun startTone(tone: Int) {
-        if (tone != -1 && !isSilent()) {
-            toneGenerator?.startTone(tone)
+        val tone = charToTone[char] ?: return
+        if (!isSilent()) {
+            toneStartTimeMs = System.currentTimeMillis()
+            getOrCreateGenerator()?.startTone(tone)
         }
     }
 
     fun stopTone() {
+        val gen = toneGenerator ?: return
         val timeSinceStartMs = System.currentTimeMillis() - toneStartTimeMs
         if (timeSinceStartMs < minToneLengthMs) {
-            Handler(Looper.getMainLooper()).postDelayed({
-                toneGenerator?.stopTone()
+            handler.postDelayed({
+                if (!released) {
+                    gen.stopTone()
+                }
             }, minToneLengthMs - timeSinceStartMs)
         } else {
-            toneGenerator?.stopTone()
+            gen.stopTone()
         }
     }
 
+    fun release() {
+        released = true
+        handler.removeCallbacksAndMessages(null)
+        try {
+            toneGenerator?.release()
+        } catch (_: Exception) {
+        }
+        toneGenerator = null
+    }
+
     companion object {
-        const val TONE_RELATIVE_VOLUME = 80 // The DTMF tone volume relative to other sounds in the stream
+        const val TONE_RELATIVE_VOLUME = 80
         const val DIAL_TONE_STREAM_TYPE = STREAM_DTMF
 
         private val charToTone = HashMap<Char, Int>().apply {

@@ -55,6 +55,7 @@ class ContactsAdapter(
 
     private var textToHighlight = highlightText
     var fontSize: Float = activity.getTextSize()
+    private val simpleContactsHelper = SimpleContactsHelper(activity)
     private var touchHelper: ItemTouchHelper? = null
     private var startReorderDragListener: StartReorderDragListener? = null
     var onDragEndListener: (() -> Unit)? = null
@@ -145,6 +146,7 @@ class ContactsAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val binding = Binding.getByItemViewType(viewType).inflate(layoutInflater, parent, false)
+        binding.root.setTag(com.biscphone.commons.R.id.item_contact_frame, binding)
         return createViewHolder(binding.root)
     }
 
@@ -155,8 +157,11 @@ class ContactsAdapter(
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val contact = contacts[position]
         holder.bindView(contact, true, allowLongClick) { itemView, _ ->
-            val viewType = getItemViewType(position)
-            setupView(Binding.getByItemViewType(viewType).bind(itemView), contact, holder)
+            val cachedBinding = itemView.getTag(com.biscphone.commons.R.id.item_contact_frame) as? ItemViewBinding
+                ?: Binding.getByItemViewType(getItemViewType(position)).bind(itemView).also {
+                    itemView.setTag(com.biscphone.commons.R.id.item_contact_frame, it)
+                }
+            setupView(cachedBinding, contact, holder)
         }
         bindViewHolder(holder)
     }
@@ -358,8 +363,12 @@ class ContactsAdapter(
         super.onViewRecycled(holder)
         holder.itemView.translationY = 0f
         if (!activity.isDestroyed && !activity.isFinishing) {
-            holder.itemView.findViewById<ImageView>(com.biscphone.commons.R.id.item_contact_image)?.let {
-                Glide.with(activity).clear(it)
+            val cachedBinding = holder.itemView.getTag(com.biscphone.commons.R.id.item_contact_frame) as? ItemViewBinding
+            val img = cachedBinding?.itemContactImage
+                ?: holder.itemView.findViewById<ImageView>(com.biscphone.commons.R.id.item_contact_image)
+            if (img != null && img.getTag(com.biscphone.commons.R.id.item_contact_image) == Boolean::class.java) {
+                Glide.with(activity).clear(img)
+                img.setTag(com.biscphone.commons.R.id.item_contact_image, null)
             }
         }
     }
@@ -437,7 +446,7 @@ class ContactsAdapter(
             }
 
             if (!activity.isDestroyed) {
-                SimpleContactsHelper(root.context).loadContactImage(contact.photoUri, itemContactImage, contact.getNameToDisplay())
+                simpleContactsHelper.loadContactImage(contact.photoUri, itemContactImage, contact.getNameToDisplay())
             }
         }
     }

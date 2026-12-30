@@ -16,6 +16,7 @@ import android.provider.ContactsContract.CommonDataKinds.StructuredName
 import android.provider.ContactsContract.Data
 import android.provider.ContactsContract.PhoneLookup
 import android.text.TextUtils
+import android.util.LruCache
 import android.util.SparseArray
 import android.widget.ImageView
 import android.widget.TextView
@@ -281,51 +282,77 @@ class SimpleContactsHelper(val context: Context) {
         return ""
     }
 
-    fun loadContactImage(path: String, imageView: ImageView, placeholderName: String, placeholderImage: Drawable? = null) {
-        val placeholder = placeholderImage ?: BitmapDrawable(context.resources, getContactLetterIcon(placeholderName))
-
-        val options = RequestOptions()
+    companion object {
+        private val letterIconCache = LruCache<String, BitmapDrawable>(128)
+        private val glideAvatarOptions = RequestOptions()
             .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
-            .error(placeholder)
             .centerCrop()
+            .circleCrop()
+    }
 
-        Glide.with(context)
+    fun loadContactImage(path: String, imageView: ImageView, placeholderName: String, placeholderImage: Drawable? = null) {
+        val placeholder = placeholderImage ?: getCachedContactLetterDrawable(placeholderName)
+
+        if (path.isEmpty()) {
+            if (imageView.getTag(R.id.item_contact_image) == Boolean::class.java) {
+                try {
+                    Glide.with(imageView).clear(imageView)
+                } catch (_: Exception) {
+                }
+                imageView.setTag(R.id.item_contact_image, null)
+            }
+            imageView.setImageDrawable(placeholder)
+            return
+        }
+
+        imageView.setTag(R.id.item_contact_image, Boolean::class.java)
+        Glide.with(imageView)
             .load(path)
-            .transition(DrawableTransitionOptions.withCrossFade())
             .placeholder(placeholder)
-            .apply(options)
-            .apply(RequestOptions.circleCropTransform())
+            .error(placeholder)
+            .apply(glideAvatarOptions)
             .into(imageView)
+    }
+
+    fun getCachedContactLetterDrawable(name: String): BitmapDrawable {
+        val letter = name.getNameLetter()
+        val colorIdx = Math.abs(name.hashCode()) % letterBackgroundColors.size
+        val size = context.resources.getDimension(R.dimen.normal_icon_size).toInt()
+        val cacheKey = "$letter|$colorIdx|$size"
+        letterIconCache.get(cacheKey)?.let { return it }
+
+        val drawable = BitmapDrawable(context.resources, renderContactLetterBitmap(letter, colorIdx, size))
+        letterIconCache.put(cacheKey, drawable)
+        return drawable
     }
 
     fun getContactLetterIcon(name: String): Bitmap {
         val letter = name.getNameLetter()
+        val colorIdx = Math.abs(name.hashCode()) % letterBackgroundColors.size
         val size = context.resources.getDimension(R.dimen.normal_icon_size).toInt()
+        return renderContactLetterBitmap(letter, colorIdx, size)
+    }
+
+    private fun renderContactLetterBitmap(letter: String, colorIdx: Int, size: Int): Bitmap {
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        val view = TextView(context)
-        view.layout(0, 0, size, size)
 
-        val circlePaint = Paint().apply {
-            color = letterBackgroundColors[Math.abs(name.hashCode()) % letterBackgroundColors.size].toInt()
-            isAntiAlias = true
+        val circlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = letterBackgroundColors[colorIdx].toInt()
         }
 
-        val wantedTextSize = size / 2f
-        val textPaint = Paint().apply {
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = circlePaint.color.getContrastColor()
-            isAntiAlias = true
             textAlign = Paint.Align.CENTER
-            textSize = wantedTextSize
+            textSize = size / 2f
             style = Paint.Style.FILL
         }
 
         canvas.drawCircle(size / 2f, size / 2f, size / 2f, circlePaint)
 
-        val xPos = canvas.width / 2f
-        val yPos = canvas.height / 2 - (textPaint.descent() + textPaint.ascent()) / 2
+        val xPos = size / 2f
+        val yPos = size / 2f - (textPaint.descent() + textPaint.ascent()) / 2f
         canvas.drawText(letter, xPos, yPos, textPaint)
-        view.draw(canvas)
         return bitmap
     }
 

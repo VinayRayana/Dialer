@@ -60,6 +60,7 @@ class MainActivity : SimpleActivity() {
     private var storedShowTabs = 0
     private var storedFontSize = 0
     private var storedStartNameWithSurname = false
+    private var lastAppliedColorsKey: String = ""
     var cachedContacts = ArrayList<Contact>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -118,23 +119,29 @@ class MainActivity : SimpleActivity() {
             return
         }
 
-        updateMenuColors()
+        val textColor = getProperTextColor()
         val primaryColor = getProperPrimaryColor()
-        val dialpadIcon = resources.getColoredDrawableWithColor(R.drawable.ic_dialpad_vector, primaryColor.getContrastColor())
-        binding.mainDialpadButton.setImageDrawable(dialpadIcon)
-        binding.mainDialpadButton.background = com.biscphone.helpers.BiscuitEasterEgg.createAccentGradientDrawable(
-            primaryColor = primaryColor,
-            cornerRadiusPx = 20f * resources.displayMetrics.density,
-            isOval = false
-        )
+        val bgColor = getProperBackgroundColor()
+        val colorsKey = "$textColor|$primaryColor|$bgColor"
+        if (colorsKey != lastAppliedColorsKey) {
+            lastAppliedColorsKey = colorsKey
+            updateMenuColors()
+            val dialpadIcon = resources.getColoredDrawableWithColor(R.drawable.ic_dialpad_vector, primaryColor.getContrastColor())
+            binding.mainDialpadButton.setImageDrawable(dialpadIcon)
+            binding.mainDialpadButton.background = com.biscphone.helpers.BiscuitEasterEgg.createAccentGradientDrawable(
+                primaryColor = primaryColor,
+                cornerRadiusPx = 20f * resources.displayMetrics.density,
+                isOval = false
+            )
 
-        updateTextColors(binding.mainHolder)
-        setupTabColors()
-        SwipeActionCallback.resetPendingSwipeState()
+            updateTextColors(binding.mainHolder)
+            setupTabColors()
 
-        getAllFragments().forEach {
-            it?.setupColors(getProperTextColor(), getProperPrimaryColor(), getProperPrimaryColor())
+            getAllFragments().forEach {
+                it?.setupColors(textColor, primaryColor, primaryColor)
+            }
         }
+        SwipeActionCallback.resetPendingSwipeState()
 
         val configStartNameWithSurname = config.startNameWithSurname
         if (storedStartNameWithSurname != configStartNameWithSurname) {

@@ -22,6 +22,7 @@ class FavoritesHeaderAdapter(
     private var favorites: List<Contact> = emptyList()
     private var visible: Boolean = true
     private var textColor: Int = activity.getProperTextColor()
+    private val simpleContactsHelper = SimpleContactsHelper(activity)
     private val stripAdapter = FavoritesStripAdapter()
 
     val isShowing: Boolean
@@ -106,7 +107,7 @@ class FavoritesHeaderAdapter(
                 setTextColor(textColor)
             }
 
-            SimpleContactsHelper(activity).loadContactImage(
+            simpleContactsHelper.loadContactImage(
                 path = contact.photoUri,
                 imageView = holder.binding.favoriteAvatar,
                 placeholderName = fullName

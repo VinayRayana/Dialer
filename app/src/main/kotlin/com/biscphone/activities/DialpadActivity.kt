@@ -73,8 +73,9 @@ class DialpadActivity : SimpleActivity() {
     private var isAddCallMode = false
 
     private var allContacts = ArrayList<Contact>()
+    private var t9NameIndex = HashMap<Int, String>()
+    private var dialpadAdapter: ContactsAdapter? = null
     private var speedDialValues = ArrayList<SpeedDial>()
-    private var privateCursor: Cursor? = null
     private var toneGeneratorHelper: ToneGeneratorHelper? = null
     private val longPressTimeout = ViewConfiguration.getLongPressTimeout().toLong()
     private val longPressHandler = Handler(Looper.getMainLooper())
@@ -126,8 +127,6 @@ class DialpadActivity : SimpleActivity() {
 
         setupOptionsMenu()
         speedDialValues = config.getSpeedDialValues()
-        privateCursor = getMyContactsCursor(favoritesOnly = false, withPhoneNumbersOnly = true)
-
         toneGeneratorHelper = ToneGeneratorHelper(this, DIALPAD_TONE_LENGTH_MS)
 
         binding.dialpadWrapper.apply {
@@ -305,12 +304,33 @@ class DialpadActivity : SimpleActivity() {
 
     private fun gotContacts(newContacts: ArrayList<Contact>) {
         allContacts = newContacts
+        val index = HashMap<Int, String>(newContacts.size * 2)
+        for (contact in newContacts) {
+            var convertedName = KeypadHelper.convertKeypadLettersToDigits(
+                contact.name.normalizeString()
+            ).filterNot { it.isWhitespace() }
+            if (hasRussianLocale) {
+                val sb = StringBuilder(convertedName.length)
+                for (ch in convertedName.lowercase(Locale.getDefault())) {
+                    sb.append(russianCharsMap[ch]?.toString() ?: ch)
+                }
+                convertedName = sb.toString()
+            }
+            index[contact.rawId] = convertedName
+        }
+        t9NameIndex = index
 
         runOnUiThread {
             if (!checkDialIntent() && binding.dialpadInput.value.isEmpty()) {
                 dialpadValueChanged("")
             }
         }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        toneGeneratorHelper?.release()
+        longPressHandler.removeCallbacksAndMessages(null)
     }
 
     private fun dialpadValueChanged(text: String) {
@@ -331,42 +351,43 @@ class DialpadActivity : SimpleActivity() {
             return
         }
 
-        (binding.dialpadList.adapter as? ContactsAdapter)?.finishActMode()
+        dialpadAdapter?.finishActMode()
 
-        val filtered = allContacts.filter { contact ->
-            var convertedName = KeypadHelper.convertKeypadLettersToDigits(
-                contact.name.normalizeString()
-            ).filterNot { it.isWhitespace() }
-
-            if (hasRussianLocale) {
-                var currConvertedName = ""
-                convertedName.lowercase(Locale.getDefault()).forEach { char ->
-                    val convertedChar = russianCharsMap.getOrElse(char) { char }
-                    currConvertedName += convertedChar
+        val filtered = if (text.isEmpty()) {
+            allContacts
+        } else {
+            val matches = ArrayList<Contact>(32)
+            for (contact in allContacts) {
+                val t9 = t9NameIndex[contact.rawId].orEmpty()
+                if (contact.doesContainPhoneNumber(text) || t9.contains(text, true)) {
+                    matches.add(contact)
                 }
-                convertedName = currConvertedName
             }
-
-            contact.doesContainPhoneNumber(text) || (convertedName.contains(text, true))
-        }.sortedWith(compareBy {
-            !it.doesContainPhoneNumber(text)
-        }).toMutableList() as ArrayList<Contact>
+            matches.sortWith(compareBy { !it.doesContainPhoneNumber(text) })
+            matches
+        }
 
         binding.letterFastscroller.setupWithContacts(binding.dialpadList, filtered)
 
-        ContactsAdapter(
-            activity = this,
-            contacts = filtered,
-            recyclerView = binding.dialpadList,
-            highlightText = text,
-            itemClick = {
-                startCallWithConfirmationCheck(it as Contact)
-                clearInputWithDelay()
-            },
-            profileIconClick = {
-                startContactDetailsIntent(it as Contact)
-            }).apply {
-            binding.dialpadList.adapter = this
+        val existingAdapter = dialpadAdapter
+        if (existingAdapter == null) {
+            val adapter = ContactsAdapter(
+                activity = this,
+                contacts = filtered,
+                recyclerView = binding.dialpadList,
+                highlightText = text,
+                itemClick = {
+                    startCallWithConfirmationCheck(it as Contact)
+                    clearInputWithDelay()
+                },
+                profileIconClick = {
+                    startContactDetailsIntent(it as Contact)
+                }
+            )
+            dialpadAdapter = adapter
+            binding.dialpadList.adapter = adapter
+        } else {
+            existingAdapter.updateItems(filtered, text)
         }
 
         binding.dialpadPlaceholder.beVisibleIf(filtered.isEmpty())
