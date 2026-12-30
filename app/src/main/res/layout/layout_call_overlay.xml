@@ -48,12 +48,12 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:ellipsize="marquee"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="@font/space_grotesk_medium"
                 android:marqueeRepeatLimit="marquee_forever"
                 android:maxLines="1"
                 android:singleLine="true"
                 android:textColor="@color/text_primary_dark"
-                android:textSize="16sp"
+                android:textSize="14.5sp"
                 tools:text="Caller Name" />
 
             <TextView
@@ -62,10 +62,10 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="@font/space_grotesk_medium"
                 android:maxLines="1"
                 android:textColor="@color/pastel_mint_light"
-                android:textSize="12.5sp"
+                android:textSize="11.5sp"
                 tools:text="Incoming call..." />
 
         </LinearLayout>

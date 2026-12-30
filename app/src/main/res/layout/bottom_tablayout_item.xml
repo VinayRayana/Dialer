@@ -23,12 +23,12 @@
         android:layout_height="wrap_content"
         android:layout_gravity="center"
         android:layout_marginTop="3dp"
-        android:fontFamily="sans-serif-medium"
+        android:fontFamily="@font/space_grotesk_medium"
         android:gravity="center_horizontal"
         android:includeFontPadding="false"
         android:letterSpacing="0.02"
         android:maxLines="1"
-        android:textSize="11sp"
+        android:textSize="10.5sp"
         tools:text="@string/contacts_tab" />
 
 </LinearLayout>

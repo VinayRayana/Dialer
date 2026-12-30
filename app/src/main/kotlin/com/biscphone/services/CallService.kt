@@ -30,8 +30,14 @@ class CallService : InCallService() {
                 callNotificationManager.cancelNotification()
                 callOverlayManager.hideOverlay()
             } else {
-                callNotificationManager.setupNotification()
-                if (Settings.canDrawOverlays(this@CallService) && !CallActivity.isActivityVisible) {
+                val isDeviceLocked = !powerManager.isInteractive || keyguardManager.isDeviceLocked
+                val showOverlay = state == Call.STATE_RINGING &&
+                    Settings.canDrawOverlays(this@CallService) &&
+                    !CallActivity.isActivityVisible &&
+                    !isDeviceLocked &&
+                    !config.alwaysShowFullscreen
+                callNotificationManager.setupNotification(lowPriority = showOverlay || state != Call.STATE_RINGING)
+                if (showOverlay) {
                     callOverlayManager.showOverlay()
                 }
             }
@@ -48,21 +54,24 @@ class CallService : InCallService() {
         val isDeviceLocked = !powerManager.isInteractive || keyguardManager.isDeviceLocked
         val hasOverlayPermission = Settings.canDrawOverlays(this)
 
-        if (hasOverlayPermission && !isDeviceLocked && !config.alwaysShowFullscreen) {
-            // Show the floating glassmorphic overlay heads-up window!
+        if (!isIncoming) {
+            // Outgoing calls should always switch immediately to the full-screen caller screen
+            callOverlayManager.hideOverlay()
+            callNotificationManager.setupNotification(lowPriority = true)
+            try {
+                startActivity(CallActivity.getStartIntent(this))
+            } catch (_: Exception) {
+                callNotificationManager.setupNotification(lowPriority = false)
+            }
+        } else if (hasOverlayPermission && !isDeviceLocked && !config.alwaysShowFullscreen) {
+            // Incoming call while unlocked: show the floating glassmorphic overlay heads-up window
             callOverlayManager.showOverlay()
             // Set silent/low priority for system notification so it doesn't collide
             callNotificationManager.setupNotification(lowPriority = true)
         } else {
-            // Incoming/Outgoing (locked): high priority (FSI)
-            // Incoming (unlocked): if user opted in, low priority ➜ manual activity start, otherwise high priority (FSI)
-            // Outgoing (unlocked): low priority ➜ manual activity start
-            val lowPriority = when {
-                isIncoming && isDeviceLocked -> false
-                !isIncoming && isDeviceLocked -> false
-                isIncoming && !isDeviceLocked -> config.alwaysShowFullscreen
-                else -> true
-            }
+            // Incoming (locked): high priority (FSI)
+            // Incoming (unlocked): if user opted in, low priority -> manual activity start, otherwise high priority (FSI)
+            val lowPriority = !isDeviceLocked && config.alwaysShowFullscreen
 
             callNotificationManager.setupNotification(lowPriority)
             if (
@@ -73,8 +82,6 @@ class CallService : InCallService() {
                 try {
                     startActivity(CallActivity.getStartIntent(this))
                 } catch (_: Exception) {
-                    // seems like startActivity can throw AndroidRuntimeException and
-                    // ActivityNotFoundException, not yet sure when and why, lets show a notification
                     callNotificationManager.setupNotification()
                 }
             }

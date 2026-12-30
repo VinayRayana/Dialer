@@ -350,8 +350,8 @@ class ContactsAdapter(
     override fun onViewRecycled(holder: ViewHolder) {
         super.onViewRecycled(holder)
         if (!activity.isDestroyed && !activity.isFinishing) {
-            Binding.getByItemViewType(holder.itemViewType).bind(holder.itemView).apply {
-                Glide.with(activity).clear(itemContactImage)
+            holder.itemView.findViewById<ImageView>(com.biscphone.commons.R.id.item_contact_image)?.let {
+                Glide.with(activity).clear(it)
             }
         }
     }

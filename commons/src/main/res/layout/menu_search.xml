@@ -42,7 +42,7 @@
                 android:layout_toEndOf="@+id/top_toolbar_search_icon"
                 android:background="@null"
                 android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="@font/space_grotesk_medium"
                 android:gravity="start|center_vertical"
                 android:hint="@string/search"
                 android:lines="1"
@@ -50,7 +50,7 @@
                 android:paddingStart="12dp"
                 android:paddingEnd="4dp"
                 android:singleLine="true"
-                android:textSize="16sp" />
+                android:textSize="14.5sp" />
 
             <com.google.android.material.appbar.MaterialToolbar
                 android:id="@+id/top_toolbar"

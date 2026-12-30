@@ -1,6 +1,8 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
 
     <style name="AppTheme.Base" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:fontFamily">@font/bisc_font</item>
+        <item name="fontFamily">@font/bisc_font</item>
         <item name="colorPrimary">@color/color_primary</item>
         <item name="colorPrimaryDark">@color/color_primary_dark</item>
         <item name="colorAccent">@color/color_accent</item>
@@ -24,6 +26,8 @@
     </style>
 
     <style name="AppTheme.Base.Core" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:fontFamily">@font/bisc_font</item>
+        <item name="fontFamily">@font/bisc_font</item>
         <item name="android:colorControlHighlight">@color/activated_item_foreground</item>
         <item name="colorControlHighlight">@color/activated_item_foreground</item>
         <item name="bottomSheetDialogTheme">@style/BottomSheetDialogTheme</item>
@@ -35,6 +39,8 @@
     </style>
 
     <style name="AppTheme.Base.System" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:fontFamily">@font/bisc_font</item>
+        <item name="fontFamily">@font/bisc_font</item>
         <item name="colorPrimary">@color/you_primary_color</item>
         <item name="colorPrimaryDark">@color/you_primary_dark_color</item>
         <item name="colorAccent">@color/you_primary_color</item>
@@ -63,6 +69,8 @@
     </style>
 
     <style name="AppTheme.Base.System.Light" parent="Theme.Material3.Light.NoActionBar">
+        <item name="android:fontFamily">@font/bisc_font</item>
+        <item name="fontFamily">@font/bisc_font</item>
         <item name="colorPrimary">@color/you_primary_color</item>
         <item name="colorPrimaryDark">@color/you_primary_dark_color</item>
         <item name="colorAccent">@color/you_primary_color</item>
@@ -182,6 +190,7 @@
     </style>
 
     <style name="AppTheme.ActionBar.TitleTextStyle">
+        <item name="android:fontFamily">@font/space_grotesk_semibold</item>
         <item name="android:textSize">@dimen/actionbar_text_size</item>
     </style>
 
@@ -427,6 +436,7 @@
     </style>
 
     <style name="MaterialSectionLabelStyle">
+        <item name="android:fontFamily">@font/space_grotesk_semibold</item>
         <item name="android:layout_marginStart">@dimen/label_start_margin</item>
         <item name="android:paddingTop">@dimen/big_margin</item>
         <item name="android:paddingBottom">@dimen/medium_margin</item>

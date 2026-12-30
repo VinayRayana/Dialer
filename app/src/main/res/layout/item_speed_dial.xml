@@ -7,7 +7,7 @@
     android:layout_marginHorizontal="8dp"
     android:background="@drawable/bg_row_minimal_ripple"
     android:ellipsize="end"
-    android:fontFamily="sans-serif-medium"
+    android:fontFamily="@font/space_grotesk_medium"
     android:lines="1"
     android:maxLines="1"
     android:paddingHorizontal="14dp"

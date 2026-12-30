@@ -63,9 +63,9 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:fontFamily="sans-serif-medium"
+                    android:fontFamily="@font/space_grotesk_semibold"
                     android:text="@string/app_name"
-                    android:textSize="26sp" />
+                    android:textSize="23sp" />
 
                 <com.biscphone.commons.views.MyTextView
                     android:id="@+id/about_app_version"
@@ -73,11 +73,11 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:background="@drawable/bg_pill_badge_sim1"
-                    android:fontFamily="sans-serif-medium"
+                    android:fontFamily="@font/space_grotesk_medium"
                     android:paddingHorizontal="12dp"
                     android:paddingVertical="3dp"
                     android:textColor="@color/pastel_mint_light"
-                    android:textSize="12sp" />
+                    android:textSize="11sp" />
 
                 <com.biscphone.commons.views.MyTextView
                     android:id="@+id/about_app_tagline"
@@ -87,7 +87,7 @@
                     android:alpha="0.72"
                     android:gravity="center"
                     android:text="@string/about_tagline"
-                    android:textSize="14sp" />
+                    android:textSize="13sp" />
 
             </LinearLayout>
 
@@ -145,7 +145,7 @@
                 android:layout_marginTop="24dp"
                 android:alpha="0.5"
                 android:gravity="center"
-                android:textSize="12sp" />
+                android:textSize="11sp" />
 
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
