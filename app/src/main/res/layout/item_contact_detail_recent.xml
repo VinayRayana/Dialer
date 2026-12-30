@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginHorizontal="8dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="9dp">
+
+    <ImageView
+        android:id="@+id/recent_row_type_icon"
+        android:layout_width="16dp"
+        android:layout_height="16dp"
+        android:contentDescription="@null"
+        tools:src="@drawable/ic_call_made_vector" />
+
+    <com.biscphone.commons.views.MyTextView
+        android:id="@+id/recent_row_date"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="14dp"
+        android:layout_weight="1"
+        android:fontFamily="@font/space_grotesk_medium"
+        android:textSize="13sp"
+        tools:text="Today, 4:18 PM" />
+
+    <com.biscphone.commons.views.MyTextView
+        android:id="@+id/recent_row_duration"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:alpha="0.58"
+        android:textSize="12sp"
+        tools:text="2m 14s" />
+
+</LinearLayout>

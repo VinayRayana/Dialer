@@ -7,6 +7,18 @@
 
     <!-- Contacts -->
     <string name="could_not_access_contacts">Could not access your contacts</string>
+    <string name="call_contact_short">Call</string>
+    <string name="message_short">Message</string>
+    <string name="phone_numbers_section">Phone numbers</string>
+    <string name="contact_details_section">Details</string>
+    <string name="recent_activity_section">Recent activity</string>
+    <string name="name_section">Name</string>
+    <string name="add_phone_number_btn">+ Add phone number</string>
+    <string name="phone_number">Phone number</string>
+    <string name="company">Company</string>
+    <string name="contact_saved">Contact saved</string>
+    <string name="contact_empty_error">Enter a name or phone number</string>
+    <string name="device_storage">Device storage</string>
 
     <!-- Recents -->
     <string name="no_previous_calls">No previous calls have been found</string>

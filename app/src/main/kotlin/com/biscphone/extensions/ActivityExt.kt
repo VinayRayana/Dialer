@@ -2,15 +2,12 @@ package com.biscphone.extensions
 
 import android.app.Activity
 import android.content.Intent
-import android.net.Uri
-import android.provider.ContactsContract
+import com.biscphone.activities.ContactDetailsActivity
+import com.biscphone.activities.EditContactActivity
 import com.biscphone.activities.SimpleActivity
-import com.biscphone.commons.extensions.launchActivityIntent
-import com.biscphone.commons.extensions.launchViewContactIntent
 import com.biscphone.commons.helpers.ON_CLICK_CALL_CONTACT
 import com.biscphone.commons.helpers.ON_CLICK_VIEW_CONTACT
-import com.biscphone.commons.helpers.SimpleContactsHelper
-import com.biscphone.commons.helpers.ensureBackgroundThread
+import com.biscphone.commons.helpers.SMT_PRIVATE
 import com.biscphone.commons.models.contacts.Contact
 
 fun SimpleActivity.handleGenericContactClick(contact: Contact) {
@@ -21,21 +18,17 @@ fun SimpleActivity.handleGenericContactClick(contact: Contact) {
 }
 
 fun SimpleActivity.launchCreateNewContactIntent() {
-    Intent().apply {
-        action = Intent.ACTION_INSERT
-        data = ContactsContract.Contacts.CONTENT_URI
-        launchActivityIntent(this)
+    Intent(this, EditContactActivity::class.java).apply {
+        startActivity(this)
     }
 }
 
 fun Activity.startContactDetailsIntent(contact: Contact) {
-    ensureBackgroundThread {
-        val lookupKey =
-            SimpleContactsHelper(this).getContactLookupKey(contact.rawId.toString())
-        val publicUri =
-            Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_LOOKUP_URI, lookupKey)
-        runOnUiThread {
-            launchViewContactIntent(publicUri)
-        }
+    Intent(this, ContactDetailsActivity::class.java).apply {
+        putExtra(ContactDetailsActivity.EXTRA_CONTACT_RAW_ID, contact.rawId)
+        putExtra(ContactDetailsActivity.EXTRA_CONTACT_IS_PRIVATE, contact.source == SMT_PRIVATE)
+        putExtra(ContactDetailsActivity.EXTRA_PREVIEW_NAME, contact.getNameToDisplay())
+        putExtra(ContactDetailsActivity.EXTRA_PREVIEW_PHOTO, contact.photoUri)
+        startActivity(this)
     }
 }

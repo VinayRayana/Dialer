@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginHorizontal="8dp"
+    android:background="@drawable/bg_row_minimal_ripple"
+    android:clickable="true"
+    android:focusable="true"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="11dp">
+
+    <ImageView
+        android:id="@+id/info_row_icon"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:alpha="0.72"
+        android:contentDescription="@null"
+        tools:src="@drawable/ic_mail_vector" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <com.biscphone.commons.views.MyTextView
+            android:id="@+id/info_row_value"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/space_grotesk_medium"
+            android:textSize="14sp"
+            tools:text="alex@biscphone.app" />
+
+        <com.biscphone.commons.views.MyTextView
+            android:id="@+id/info_row_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:alpha="0.56"
+            android:textSize="11.5sp"
+            tools:text="Email" />
+
+    </LinearLayout>
+
+</LinearLayout>

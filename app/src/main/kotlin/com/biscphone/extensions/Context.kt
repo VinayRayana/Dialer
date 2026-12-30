@@ -88,10 +88,8 @@ fun Context.launchAccountsConfiguration() {
 }
 
 fun Activity.startAddContactIntent(phoneNumber: String) {
-    Intent().apply {
-        action = Intent.ACTION_INSERT_OR_EDIT
-        type = "vnd.android.cursor.item/contact"
-        putExtra(KEY_PHONE, phoneNumber)
-        launchActivityIntent(this)
+    Intent(this, com.biscphone.activities.EditContactActivity::class.java).apply {
+        putExtra(com.biscphone.activities.EditContactActivity.EXTRA_PREFILL_PHONE, phoneNumber)
+        startActivity(this)
     }
 }

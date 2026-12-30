@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/edit_contact_coordinator"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/dark_surface_base">
+
+    <com.biscphone.commons.views.MyAppBarLayout
+        android:id="@+id/edit_contact_appbar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:elevation="0dp">
+
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@+id/edit_contact_toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="?attr/actionBarSize"
+            android:background="@color/dark_surface_base"
+            app:title="@string/create_new_contact"
+            app:titleTextAppearance="@style/AppTheme.ActionBar.TitleTextStyle">
+
+            <TextView
+                android:id="@+id/edit_contact_save_btn"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_gravity="end"
+                android:layout_marginEnd="14dp"
+                android:background="@drawable/bg_pill_badge_sim1"
+                android:clickable="true"
+                android:focusable="true"
+                android:fontFamily="@font/space_grotesk_semibold"
+                android:gravity="center"
+                android:paddingHorizontal="16dp"
+                android:text="@string/save"
+                android:textColor="@color/pastel_mint"
+                android:textSize="13sp" />
+
+        </com.google.android.material.appbar.MaterialToolbar>
+
+    </com.biscphone.commons.views.MyAppBarLayout>
+
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/edit_contact_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:scrollbars="none"
+        app:layout_behavior="@string/appbar_scrolling_view_behavior">
+
+        <LinearLayout
+            android:id="@+id/edit_contact_holder"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="18dp"
+            android:paddingTop="12dp"
+            android:paddingBottom="36dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_marginBottom="6dp"
+                android:alpha="0.52"
+                android:fontFamily="@font/space_grotesk_semibold"
+                android:letterSpacing="0.08"
+                android:text="@string/name_section"
+                android:textAllCaps="true"
+                android:textSize="10.5sp" />
+
+            <com.biscphone.commons.views.MyEditText
+                android:id="@+id/edit_first_name"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:background="@drawable/bg_matte_input_field"
+                android:hint="@string/first_name"
+                android:inputType="textPersonName|textCapWords"
+                android:paddingHorizontal="16dp"
+                android:textSize="14.5sp" />
+
+            <com.biscphone.commons.views.MyEditText
+                android:id="@+id/edit_surname"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_matte_input_field"
+                android:hint="@string/surname"
+                android:inputType="textPersonName|textCapWords"
+                android:paddingHorizontal="16dp"
+                android:textSize="14.5sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_marginTop="20dp"
+                android:layout_marginBottom="6dp"
+                android:alpha="0.52"
+                android:fontFamily="@font/space_grotesk_semibold"
+                android:letterSpacing="0.08"
+                android:text="@string/phone_numbers_section"
+                android:textAllCaps="true"
+                android:textSize="10.5sp" />
+
+            <LinearLayout
+                android:id="@+id/edit_phones_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <com.biscphone.commons.views.MyTextView
+                android:id="@+id/edit_add_phone_btn"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_marginTop="10dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:focusable="true"
+                android:fontFamily="@font/space_grotesk_semibold"
+                android:paddingVertical="6dp"
+                android:text="@string/add_phone_number_btn"
+                android:textColor="@color/pastel_mint"
+                android:textSize="13sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_marginTop="18dp"
+                android:layout_marginBottom="6dp"
+                android:alpha="0.52"
+                android:fontFamily="@font/space_grotesk_semibold"
+                android:letterSpacing="0.08"
+                android:text="@string/contact_details_section"
+                android:textAllCaps="true"
+                android:textSize="10.5sp" />
+
+            <com.biscphone.commons.views.MyEditText
+                android:id="@+id/edit_email"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:background="@drawable/bg_matte_input_field"
+                android:hint="@string/email"
+                android:inputType="textEmailAddress"
+                android:paddingHorizontal="16dp"
+                android:textSize="14.5sp" />
+
+            <com.biscphone.commons.views.MyEditText
+                android:id="@+id/edit_company"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_matte_input_field"
+                android:hint="@string/company"
+                android:inputType="textCapWords"
+                android:paddingHorizontal="16dp"
+                android:textSize="14.5sp" />
+
+            <com.biscphone.commons.views.MyEditText
+                android:id="@+id/edit_notes"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_matte_input_field"
+                android:gravity="top|start"
+                android:hint="@string/notes"
+                android:inputType="textMultiLine|textCapSentences"
+                android:minHeight="84dp"
+                android:padding="14dp"
+                android:textSize="14sp" />
+
+        </LinearLayout>
+
+    </androidx.core.widget.NestedScrollView>
+
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

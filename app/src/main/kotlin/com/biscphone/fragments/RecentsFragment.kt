@@ -379,6 +379,8 @@ class RecentsFragment(
     }
 
     private fun findContactByCall(recentCall: RecentCall): Contact? {
-        return (activity as MainActivity).cachedContacts.find { it.name == recentCall.name && it.doesHavePhoneNumber(recentCall.phoneNumber) }
+        val contacts = (activity as MainActivity).cachedContacts
+        return contacts.find { it.name == recentCall.name && it.doesHavePhoneNumber(recentCall.phoneNumber) }
+            ?: contacts.find { it.doesHavePhoneNumber(recentCall.phoneNumber) }
     }
 }
