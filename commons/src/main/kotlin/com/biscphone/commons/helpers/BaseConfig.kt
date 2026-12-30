@@ -617,6 +617,15 @@ open class BaseConfig(val context: Context) {
         get() = prefs.getString(CUSTOM_FONT_FILE_NAME, "") ?: ""
         set(customFontFileName) = prefs.edit().putString(CUSTOM_FONT_FILE_NAME, customFontFileName).apply()
 
+    // BiscuitBreaker secret theme state (shared with CustomizationActivity)
+    var isBiscuitBreakerUnlocked: Boolean
+        get() = prefs.getBoolean("biscuit_breaker_unlocked", false)
+        set(unlocked) = prefs.edit().putBoolean("biscuit_breaker_unlocked", unlocked).apply()
+
+    var isToastedBiscuitThemeActive: Boolean
+        get() = prefs.getBoolean("toasted_biscuit_theme_active", false)
+        set(active) = prefs.edit().putBoolean("toasted_biscuit_theme_active", active).apply()
+
     protected fun <T> KProperty0<T>.asFlow(emitOnCollect: Boolean = false): Flow<T?> =
         prefs.run { sharedPreferencesCallback(sendOnCollect = emitOnCollect) { this@asFlow.get() } }
 

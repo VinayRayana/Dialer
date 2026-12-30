@@ -84,6 +84,18 @@ class CallActivity : SimpleActivity() {
             padBottomSystem = listOf(binding.callHolder),
         )
 
+        binding.callHolder.setBackgroundResource(
+            if (config.isToastedBiscuitThemeActive) R.drawable.bg_call_screen_ambient_toasted
+            else R.drawable.bg_call_screen_ambient
+        )
+        if (config.isToastedBiscuitThemeActive) {
+            binding.callStatusLabel.background = com.biscphone.helpers.BiscuitEasterEgg.createSoftPillDrawable(
+                primaryColor = getProperPrimaryColor(),
+                cornerRadiusPx = 14f * resources.displayMetrics.density
+            )
+            binding.callStatusLabel.setTextColor(getProperPrimaryColor())
+        }
+
         updateTextColors(binding.callHolder)
         initButtons()
         audioManager.mode = AudioManager.MODE_IN_CALL
@@ -990,8 +1002,12 @@ class CallActivity : SimpleActivity() {
 
     private fun toggleButtonColor(view: ImageView, enabled: Boolean) {
         if (enabled) {
-            view.setBackgroundResource(R.drawable.bg_call_control_active)
-            view.applyColorFilter(getColor(R.color.text_on_pastel))
+            val primaryColor = getProperPrimaryColor()
+            view.background = com.biscphone.helpers.BiscuitEasterEgg.createAccentGradientDrawable(
+                primaryColor = primaryColor,
+                isOval = true
+            )
+            view.applyColorFilter(primaryColor.getContrastColor())
         } else {
             view.setBackgroundResource(R.drawable.bg_call_control_glass)
             view.applyColorFilter(getProperBackgroundColor().getContrastColor())

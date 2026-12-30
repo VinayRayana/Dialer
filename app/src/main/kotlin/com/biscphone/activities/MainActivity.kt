@@ -116,9 +116,14 @@ class MainActivity : SimpleActivity() {
         }
 
         updateMenuColors()
-        val dialpadIcon = resources.getColoredDrawableWithColor(R.drawable.ic_dialpad_vector, getColor(R.color.text_on_pastel))
+        val primaryColor = getProperPrimaryColor()
+        val dialpadIcon = resources.getColoredDrawableWithColor(R.drawable.ic_dialpad_vector, primaryColor.getContrastColor())
         binding.mainDialpadButton.setImageDrawable(dialpadIcon)
-        binding.mainDialpadButton.background?.mutate()?.setTint(getProperPrimaryColor())
+        binding.mainDialpadButton.background = com.biscphone.helpers.BiscuitEasterEgg.createAccentGradientDrawable(
+            primaryColor = primaryColor,
+            cornerRadiusPx = 20f * resources.displayMetrics.density,
+            isOval = false
+        )
 
         updateTextColors(binding.mainHolder)
         setupTabColors()

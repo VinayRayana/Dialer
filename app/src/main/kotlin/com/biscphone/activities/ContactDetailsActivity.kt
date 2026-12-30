@@ -18,6 +18,7 @@ import com.biscphone.commons.extensions.formatDateOrTime
 import com.biscphone.commons.extensions.formatPhoneNumber
 import com.biscphone.commons.extensions.getFormattedDuration
 import com.biscphone.commons.extensions.getPhoneNumberTypeText
+import com.biscphone.commons.extensions.getContrastColor
 import com.biscphone.commons.extensions.getProperBackgroundColor
 import com.biscphone.commons.extensions.getProperPrimaryColor
 import com.biscphone.commons.extensions.getProperTextColor
@@ -94,7 +95,12 @@ class ContactDetailsActivity : SimpleActivity() {
 
     private fun styleQuickActionIcons() {
         val textColor = getProperTextColor()
-        binding.actionCallIcon.applyColorFilter(getColor(R.color.text_on_pastel))
+        val primaryColor = getProperPrimaryColor()
+        binding.actionCallIcon.background = com.biscphone.helpers.BiscuitEasterEgg.createAccentGradientDrawable(
+            primaryColor = primaryColor,
+            isOval = true
+        )
+        binding.actionCallIcon.applyColorFilter(primaryColor.getContrastColor())
         binding.actionMessageIcon.applyColorFilter(textColor)
         binding.actionCopyIcon.applyColorFilter(textColor)
         binding.actionEditIcon.applyColorFilter(textColor)
@@ -411,7 +417,7 @@ class ContactDetailsActivity : SimpleActivity() {
 
         binding.recentsSection.beVisible()
         val inflater = LayoutInflater.from(this)
-        val outgoingColor = getColor(R.color.color_outgoing_call)
+        val outgoingColor = getProperPrimaryColor()
         val incomingColor = getColor(R.color.color_incoming_call)
         val missedColor = getColor(R.color.color_missed_call)
 

@@ -32,6 +32,7 @@ import com.biscphone.commons.extensions.formatPhoneNumber
 import com.biscphone.commons.extensions.formatSecondsToShortTimeString
 import com.biscphone.commons.extensions.formatTime
 import com.biscphone.commons.extensions.getColoredDrawableWithColor
+import com.biscphone.commons.extensions.getProperPrimaryColor
 import com.biscphone.commons.extensions.getContrastColor
 import com.biscphone.commons.extensions.getPopupMenuTheme
 import com.biscphone.commons.extensions.getProperTextColor
@@ -231,7 +232,7 @@ class RecentCallsAdapter(
         missedCallColor = resources.getColor(R.color.color_missed_call, theme)
         secondaryTextColor = textColor.adjustAlpha(0.6f)
 
-        val outgoingCallColor = resources.getColor(R.color.color_outgoing_call, theme)
+        val outgoingCallColor = activity.getProperPrimaryColor()
         val incomingCallColor = resources.getColor(R.color.color_incoming_call, theme)
         outgoingCallIcon = resources.getColoredDrawableWithColor(R.drawable.ic_call_made_vector, outgoingCallColor)
         incomingCallIcon = resources.getColoredDrawableWithColor(R.drawable.ic_call_received_vector, incomingCallColor)
@@ -598,8 +599,12 @@ class RecentCallsAdapter(
                     val res = root.context.resources
                     when (call.simID) {
                         1 -> {
-                            itemRecentsSimId.setBackgroundResource(R.drawable.bg_pill_badge_sim1)
-                            itemRecentsSimId.setTextColor(res.getColor(R.color.sim_1_pill_text, theme))
+                            val primary = activity.getProperPrimaryColor()
+                            itemRecentsSimId.background = com.biscphone.helpers.BiscuitEasterEgg.createSoftPillDrawable(
+                                primaryColor = primary,
+                                cornerRadiusPx = 10f * res.displayMetrics.density
+                            )
+                            itemRecentsSimId.setTextColor(primary)
                         }
                         2 -> {
                             itemRecentsSimId.setBackgroundResource(R.drawable.bg_pill_badge_sim2)

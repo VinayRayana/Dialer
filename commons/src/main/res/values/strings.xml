@@ -390,6 +390,8 @@
     <!-- Themes -->
     <string name="light_theme">Light</string>
     <string name="dark_theme">Dark</string>
+    <string name="theme_default">Default</string>
+    <string name="theme_toasted_biscuit">Toasted Biscuit</string>
     <string name="auto_theme">Auto</string>
     <string name="auto_light_dark_theme">Auto light / dark</string>
     <string name="solarized">Solarized</string>

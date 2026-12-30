@@ -85,9 +85,11 @@ class AboutActivity : SimpleActivity() {
         updateTextColors(binding.aboutHolder)
         val primary = getProperPrimaryColor()
         binding.aboutAppName.setTextColor(primary)
-        binding.aboutAppVersion.setTextColor(
-            if (config.isToastedBiscuitThemeActive) TOASTED_BISCUIT_COLOR else getColor(R.color.pastel_mint_light)
+        binding.aboutAppVersion.background = BiscuitEasterEgg.createSoftPillDrawable(
+            primaryColor = primary,
+            cornerRadiusPx = 12f * resources.displayMetrics.density
         )
+        binding.aboutAppVersion.setTextColor(primary)
         binding.aboutBiscuitBadge.setTextColor(TOASTED_BISCUIT_COLOR)
         binding.aboutToastedThemeSwitch.isChecked = config.isToastedBiscuitThemeActive
     }

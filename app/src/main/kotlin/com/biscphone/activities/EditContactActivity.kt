@@ -6,6 +6,7 @@ import android.view.LayoutInflater
 import com.biscphone.R
 import com.biscphone.commons.extensions.applyColorFilter
 import com.biscphone.commons.extensions.getProperBackgroundColor
+import com.biscphone.commons.extensions.getProperPrimaryColor
 import com.biscphone.commons.extensions.getProperTextColor
 import com.biscphone.commons.extensions.hideKeyboard
 import com.biscphone.commons.extensions.normalizePhoneNumber
@@ -78,6 +79,13 @@ class EditContactActivity : SimpleActivity() {
         setupTopAppBar(binding.editContactAppbar, NavigationIcon.Arrow, topBarColor = getProperBackgroundColor())
         updateTextColors(binding.editContactHolder)
         val textColor = getProperTextColor()
+        val primaryColor = getProperPrimaryColor()
+        binding.editContactSaveBtn.background = com.biscphone.helpers.BiscuitEasterEgg.createSoftPillDrawable(
+            primaryColor = primaryColor,
+            cornerRadiusPx = 17f * resources.displayMetrics.density
+        )
+        binding.editContactSaveBtn.setTextColor(primaryColor)
+        binding.editAddPhoneBtn.setTextColor(primaryColor)
         phoneRows.forEach { it.editPhoneRemove.applyColorFilter(textColor) }
     }
 

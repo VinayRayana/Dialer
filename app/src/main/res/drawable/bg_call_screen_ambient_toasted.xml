@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Pure AMOLED Pitch Black base -->
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#000000" />
+        </shape>
+    </item>
+    <!-- Warm Toasted Biscuit Caramel ambient aurora behind caller avatar -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.5"
+                android:centerY="0.24"
+                android:endColor="#00F2C58B"
+                android:gradientRadius="250dp"
+                android:startColor="#28F2C58B"
+                android:type="radial" />
+        </shape>
+    </item>
+    <!-- Soft warm espresso-amber counter-glow at lower edge -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.82"
+                android:centerY="0.80"
+                android:endColor="#00D49B5A"
+                android:gradientRadius="210dp"
+                android:startColor="#16D49B5A"
+                android:type="radial" />
+        </shape>
+    </item>
+</layer-list>

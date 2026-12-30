@@ -21,6 +21,9 @@
     <color name="theme_light_background_color">@color/md_grey_white</color>
     <color name="theme_dark_text_color">#F2F4F8</color>
     <color name="theme_dark_background_color">#000000</color>
+    <color name="theme_toasted_biscuit_text_color">#FAF0E2</color>
+    <color name="theme_toasted_biscuit_background_color">#000000</color>
+    <color name="theme_toasted_biscuit_primary_color">#F2C58B</color>
     <color name="theme_solarized_background_color">@color/md_indigo_900_dark</color>
     <color name="theme_solarized_text_color">@color/md_amber_700</color>
     <color name="theme_solarized_primary_color">@color/md_indigo_900</color>

@@ -215,8 +215,43 @@ class DialpadActivity : SimpleActivity() {
     override fun onResume() {
         super.onResume()
         updateTextColors(binding.dialpadHolder)
-        binding.dialpadClearChar.applyColorFilter(getProperTextColor())
-        setupTopAppBar(binding.dialpadAppbar, NavigationIcon.Arrow, topBarColor = getProperBackgroundColor())
+        val primaryColor = getProperPrimaryColor()
+        val textColor = getProperTextColor()
+        val isToasted = config.isToastedBiscuitThemeActive
+
+        binding.apply {
+            dialpadClearChar.applyColorFilter(textColor)
+            setupTopAppBar(dialpadAppbar, NavigationIcon.Arrow, topBarColor = getProperBackgroundColor())
+
+            val callIcon = resources.getColoredDrawableWithColor(
+                drawableId = R.drawable.ic_phone_vector,
+                color = primaryColor.getContrastColor()
+            )
+            dialpadCallButton.setImageDrawable(callIcon)
+            dialpadCallButton.background = com.biscphone.helpers.BiscuitEasterEgg.createAccentGradientDrawable(
+                primaryColor = primaryColor,
+                isOval = true
+            )
+
+            dialpadSheet.setBackgroundResource(
+                if (isToasted) R.drawable.bg_dialpad_sheet_toasted else R.drawable.bg_dialpad_sheet_glass
+            )
+
+            val keyBgRes = if (isToasted) R.drawable.bg_dialpad_key_toasted else R.drawable.bg_dialpad_circle_key
+            dialpadWrapper.apply {
+                arrayOf(
+                    dialpad0Holder, dialpad1Holder, dialpad2Holder, dialpad3Holder,
+                    dialpad4Holder, dialpad5Holder, dialpad6Holder, dialpad7Holder,
+                    dialpad8Holder, dialpad9Holder, dialpadAsteriskHolder, dialpadHashtagHolder,
+                    dialpadPlusHolder
+                ).forEach { it.setBackgroundResource(keyBgRes) }
+            }
+
+            letterFastscroller.textColor = textColor.getColorStateList()
+            letterFastscroller.pressedTextColor = primaryColor
+            letterFastscrollerThumb.textColor = primaryColor.getContrastColor()
+            letterFastscrollerThumb.thumbColor = primaryColor.getColorStateList()
+        }
     }
 
     private fun setupOptionsMenu() {

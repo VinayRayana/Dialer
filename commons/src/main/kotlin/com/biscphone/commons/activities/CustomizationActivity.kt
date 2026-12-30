@@ -68,14 +68,9 @@ import kotlin.math.abs
 
 class CustomizationActivity : BaseSimpleActivity() {
     companion object {
-        private const val THEME_LIGHT = 0
-        private const val THEME_DARK = 1
-        private const val THEME_SOLARIZED = 2
-        private const val THEME_DARK_RED = 3
-        private const val THEME_BLACK_WHITE = 4
+        private const val THEME_DEFAULT = 1
         private const val THEME_CUSTOM = 5
-        private const val THEME_WHITE = 6
-        private const val THEME_SYSTEM = 7
+        private const val THEME_TOASTED_BISCUIT = 8
     }
 
     private var curTextColor = 0
@@ -183,66 +178,31 @@ class CustomizationActivity : BaseSimpleActivity() {
     }
 
     private fun setupThemes() {
+        predefinedThemes.clear()
         predefinedThemes.apply {
             put(
-                THEME_SYSTEM,
-                if (isSPlus()) {
-                    getSystemThemeColors()
-                } else {
-                    getAutoThemeColors()
-                }
-            )
-            put(
-                THEME_LIGHT,
+                THEME_DEFAULT,
                 MyTheme(
-                    labelId = R.string.light_theme,
-                    textColorId = R.color.theme_light_text_color,
-                    backgroundColorId = R.color.theme_light_background_color,
-                    primaryColorId = R.color.color_primary,
-                    appIconColorId = R.color.color_primary
-                )
-            )
-            put(
-                THEME_DARK,
-                MyTheme(
-                    labelId = R.string.dark_theme,
+                    labelId = R.string.theme_default,
                     textColorId = R.color.theme_dark_text_color,
                     backgroundColorId = R.color.theme_dark_background_color,
                     primaryColorId = R.color.color_primary,
                     appIconColorId = R.color.color_primary
-                )
-            )
-            put(
-                THEME_DARK_RED,
-                MyTheme(
-                    labelId = R.string.dark_red,
-                    textColorId = R.color.theme_dark_text_color,
-                    backgroundColorId = R.color.theme_dark_background_color,
-                    primaryColorId = R.color.theme_dark_red_primary_color,
-                    appIconColorId = R.color.md_red_700
-                )
-            )
-            put(
-                THEME_WHITE,
-                MyTheme(
-                    labelId = R.string.white,
-                    textColorId = R.color.dark_grey,
-                    backgroundColorId = android.R.color.white,
-                    primaryColorId = android.R.color.white,
-                    appIconColorId = R.color.color_primary
-                )
-            )
-            put(
-                THEME_BLACK_WHITE,
-                MyTheme(
-                    labelId = R.string.black_white,
-                    textColorId = android.R.color.white,
-                    backgroundColorId = android.R.color.black,
-                    primaryColorId = android.R.color.black,
-                    appIconColorId = R.color.md_grey_black
                 )
             )
             put(THEME_CUSTOM, MyTheme(R.string.custom, 0, 0, 0, 0))
+            if (baseConfig.isBiscuitBreakerUnlocked) {
+                put(
+                    THEME_TOASTED_BISCUIT,
+                    MyTheme(
+                        labelId = R.string.theme_toasted_biscuit,
+                        textColorId = R.color.theme_toasted_biscuit_text_color,
+                        backgroundColorId = R.color.theme_toasted_biscuit_background_color,
+                        primaryColorId = R.color.theme_toasted_biscuit_primary_color,
+                        appIconColorId = R.color.theme_toasted_biscuit_primary_color
+                    )
+                )
+            }
         }
 
         setupThemePicker()
@@ -280,11 +240,7 @@ class CustomizationActivity : BaseSimpleActivity() {
 
         RadioGroupDialog(this@CustomizationActivity, items, curSelectedThemeId) {
             updateColorTheme(it as Int, true)
-            if (
-                it != THEME_CUSTOM
-                && it != THEME_SYSTEM
-                && !baseConfig.wasCustomThemeSwitchDescriptionShown
-            ) {
+            if (it != THEME_CUSTOM && !baseConfig.wasCustomThemeSwitchDescriptionShown) {
                 baseConfig.wasCustomThemeSwitchDescriptionShown = true
                 toast(R.string.changing_color_description)
             }
@@ -321,17 +277,12 @@ class CustomizationActivity : BaseSimpleActivity() {
                 baseConfig.customAppIconColor = curAppIconColor
             }
         } else {
-            val theme = predefinedThemes[curSelectedThemeId]!!
+            val theme = predefinedThemes[curSelectedThemeId] ?: return
             curTextColor = getColor(theme.textColorId)
             curBackgroundColor = getColor(theme.backgroundColorId)
-
-            if (curSelectedThemeId != THEME_SYSTEM) {
-                curPrimaryColor = getColor(theme.primaryColorId)
-                curAppIconColor = getColor(theme.appIconColorId)
-                if (curAccentColor == 0) {
-                    curAccentColor = getColor(R.color.color_primary)
-                }
-            }
+            curPrimaryColor = getColor(theme.primaryColorId)
+            curAccentColor = curPrimaryColor
+            curAppIconColor = getColor(theme.appIconColorId)
 
             setTheme(getThemeId(getCurrentPrimaryColor()))
             colorChanged()
@@ -353,61 +304,16 @@ class CustomizationActivity : BaseSimpleActivity() {
         handleAccentColorLayout()
     }
 
-    private fun getAutoThemeColors(): MyTheme {
-        val isDarkTheme = isSystemInDarkMode()
-        val textColor = if (isDarkTheme) {
-            R.color.theme_dark_text_color
-        } else {
-            R.color.theme_light_text_color
-        }
-        val backgroundColor = if (isDarkTheme) {
-            R.color.theme_dark_background_color
-        } else {
-            R.color.theme_light_background_color
-        }
-        return MyTheme(
-            labelId = R.string.auto_light_dark_theme,
-            textColorId = textColor,
-            backgroundColorId = backgroundColor,
-            primaryColorId = R.color.color_primary,
-            appIconColorId = R.color.color_primary
-        )
-    }
-
-    // doesn't really matter what colors we use here, everything will be taken from the system.
-    // Use the default dark theme values here.
-    private fun getSystemThemeColors(): MyTheme {
-        return MyTheme(
-            labelId = R.string.system_default,
-            textColorId = R.color.theme_dark_text_color,
-            backgroundColorId = R.color.theme_dark_background_color,
-            primaryColorId = R.color.color_primary,
-            appIconColorId = R.color.color_primary
-        )
-    }
-
     private fun getCurrentThemeId(): Int {
-        if (
-            (baseConfig.isSystemThemeEnabled && !hasUnsavedChanges)
-            || curSelectedThemeId == THEME_SYSTEM
-        ) {
-            return THEME_SYSTEM
-        }
-
         var themeId = THEME_CUSTOM
-        resources.apply {
-            for ((key, value) in predefinedThemes
-                .filter { it.key != THEME_CUSTOM && it.key != THEME_SYSTEM }) {
-                if (curTextColor == getColor(value.textColorId) &&
-                    curBackgroundColor == getColor(value.backgroundColorId) &&
-                    curPrimaryColor == getColor(value.primaryColorId) &&
-                    curAppIconColor == getColor(value.appIconColorId)
-                ) {
-                    themeId = key
-                }
+        for ((key, value) in predefinedThemes.filter { it.key != THEME_CUSTOM }) {
+            if (curTextColor == getColor(value.textColorId) &&
+                curBackgroundColor == getColor(value.backgroundColorId) &&
+                curPrimaryColor == getColor(value.primaryColorId)
+            ) {
+                themeId = key
             }
         }
-
         return themeId
     }
 
@@ -424,14 +330,11 @@ class CustomizationActivity : BaseSimpleActivity() {
     private fun updateAutoThemeFields() {
         arrayOf(
             binding.customizationTextColorHolder,
-            binding.customizationBackgroundColorHolder
+            binding.customizationBackgroundColorHolder,
+            binding.customizationPrimaryColorHolder
         ).forEach {
-            it.beVisibleIf(curSelectedThemeId != THEME_SYSTEM)
+            it.beVisibleIf(true)
         }
-
-        binding.customizationPrimaryColorHolder.beVisibleIf(
-            beVisible = curSelectedThemeId != THEME_SYSTEM || !isSPlus()
-        )
     }
 
     private fun promptSaveDiscard() {
@@ -470,7 +373,8 @@ class CustomizationActivity : BaseSimpleActivity() {
 
         FontHelper.clearCache()
         baseConfig.isGlobalThemeEnabled = binding.applyToAllSwitch.isChecked
-        baseConfig.isSystemThemeEnabled = curSelectedThemeId == THEME_SYSTEM
+        baseConfig.isSystemThemeEnabled = false
+        baseConfig.isToastedBiscuitThemeActive = curSelectedThemeId == THEME_TOASTED_BISCUIT
 
         if (isThankYouInstalled()) saveThankYouChanges()
         hasUnsavedChanges = false
@@ -695,13 +599,10 @@ class CustomizationActivity : BaseSimpleActivity() {
 
     private fun handleAccentColorLayout() {
         binding.customizationAccentColorHolder.beVisibleIf(
-            beVisible = curSelectedThemeId == THEME_WHITE
-                    || isCurrentWhiteTheme()
-                    || curSelectedThemeId == THEME_BLACK_WHITE
-                    || isCurrentBlackAndWhiteTheme()
+            beVisible = isCurrentWhiteTheme() || isCurrentBlackAndWhiteTheme()
         )
         binding.customizationAccentColorLabel.text = getString(
-            if (curSelectedThemeId == THEME_WHITE || isCurrentWhiteTheme()) {
+            if (isCurrentWhiteTheme()) {
                 R.string.accent_color_white
             } else {
                 R.string.accent_color_black_and_white
