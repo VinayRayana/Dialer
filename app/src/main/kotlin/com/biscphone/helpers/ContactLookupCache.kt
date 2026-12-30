@@ -61,6 +61,7 @@ object ContactLookupCache {
         cachedIndex = null
         cachedIndexTimestamp = 0L
         quickCache.clear()
+        FastContactsLoader.invalidate()
     }
 
     fun seedFromContacts(context: Context, contacts: List<Contact>) {

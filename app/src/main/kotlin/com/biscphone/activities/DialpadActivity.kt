@@ -181,7 +181,7 @@ class DialpadActivity : SimpleActivity() {
             dialpadInput.disableKeyboard()
         }
 
-        ContactsHelper(this).getContacts(showOnlyContactsWithNumbers = true) { allContacts ->
+        com.biscphone.helpers.FastContactsLoader.getContacts(this) { allContacts ->
             gotContacts(allContacts)
         }
 
@@ -305,12 +305,6 @@ class DialpadActivity : SimpleActivity() {
 
     private fun gotContacts(newContacts: ArrayList<Contact>) {
         allContacts = newContacts
-
-        val privateContacts = MyContactsContentProvider.getContacts(this, privateCursor)
-        if (privateContacts.isNotEmpty()) {
-            allContacts.addAll(privateContacts)
-            allContacts.sort()
-        }
 
         runOnUiThread {
             if (!checkDialIntent() && binding.dialpadInput.value.isEmpty()) {

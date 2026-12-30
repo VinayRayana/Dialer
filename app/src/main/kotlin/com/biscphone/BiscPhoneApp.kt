@@ -6,6 +6,7 @@ import com.biscphone.commons.extensions.baseConfig
 import com.biscphone.commons.extensions.checkAppIconColor
 import com.biscphone.commons.extensions.getSharedPrefs
 import com.biscphone.commons.extensions.isAnyLauncherAliasEnabled
+import com.biscphone.helpers.FastContactsLoader
 
 class BiscPhoneApp : BiscBaseApp() {
     override fun onCreate() {
@@ -15,6 +16,8 @@ class BiscPhoneApp : BiscBaseApp() {
             baseConfig.appId = packageName
             checkAppIconColor()
         }
+        // Start single-query contacts load immediately on process startup in parallel with UI inflation
+        FastContactsLoader.preloadAsync(this)
     }
 
     private fun migrateToAmoledBlackIfDefault() {

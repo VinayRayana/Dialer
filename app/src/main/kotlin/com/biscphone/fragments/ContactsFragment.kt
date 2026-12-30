@@ -35,6 +35,7 @@ import com.biscphone.extensions.launchCreateNewContactIntent
 import com.biscphone.extensions.setupWithContacts
 import com.biscphone.extensions.startCallWithConfirmationCheck
 import com.biscphone.extensions.startContactDetailsIntent
+import com.biscphone.helpers.FastContactsLoader
 import com.biscphone.helpers.SwipeActionCallback
 import com.biscphone.interfaces.RefreshItemsListener
 
@@ -97,26 +98,27 @@ class ContactsFragment(context: Context, attributeSet: AttributeSet) :
     }
 
     override fun refreshItems(invalidate: Boolean, callback: (() -> Unit)?) {
-        val privateCursor = context?.getMyContactsCursor(favoritesOnly = false, withPhoneNumbersOnly = true)
-        ContactsHelper(context).getContacts(showOnlyContactsWithNumbers = true) { contacts ->
-            allContacts = contacts
-
-            if (SMT_PRIVATE !in context.baseConfig.ignoredContactSources) {
-                val privateContacts = MyContactsContentProvider.getContacts(context, privateCursor)
-                if (privateContacts.isNotEmpty()) {
-                    allContacts.addAll(privateContacts)
-                    allContacts.sort()
-                }
-            }
-
-            favoriteContacts = ArrayList(allContacts.filter { it.starred == 1 })
-            (activity as MainActivity).cacheContacts()
-
-            activity?.runOnUiThread {
-                gotContacts(allContacts)
-                callback?.invoke()
+        if (invalidate) {
+            FastContactsLoader.invalidate()
+        } else {
+            val cached = FastContactsLoader.getCachedIfFresh(context)
+            if (cached != null) {
+                applyLoadedContacts(cached, callback)
+                return
             }
         }
+
+        FastContactsLoader.getContacts(context, forceRefresh = invalidate) { contacts ->
+            applyLoadedContacts(contacts, callback)
+        }
+    }
+
+    private fun applyLoadedContacts(contacts: ArrayList<Contact>, callback: (() -> Unit)?) {
+        allContacts = contacts
+        favoriteContacts = ArrayList(allContacts.filter { it.starred == 1 })
+        (activity as? MainActivity)?.updateCachedContacts(allContacts)
+        gotContacts(allContacts)
+        callback?.invoke()
     }
 
     private fun gotContacts(contacts: ArrayList<Contact>) {
@@ -206,10 +208,6 @@ class ContactsFragment(context: Context, attributeSet: AttributeSet) :
                         isViewHolderSwipeable = { vh -> vh.bindingAdapter === adapter }
                     )
                 ).attachToRecyclerView(binding.fragmentList)
-
-                if (context.areSystemAnimationsEnabled) {
-                    binding.fragmentList.scheduleLayoutAnimation()
-                }
             } else {
                 favoritesHeaderAdapter?.updateFavorites(favoriteContacts, isVisible = true)
                 contactsAdapter?.updateItems(contacts)
@@ -283,12 +281,8 @@ class ContactsFragment(context: Context, attributeSet: AttributeSet) :
             if (it) {
                 binding.fragmentPlaceholder.text = context.getString(R.string.no_contacts_found)
                 binding.fragmentPlaceholder2.text = context.getString(R.string.create_new_contact)
-                ContactsHelper(context).getContacts(showOnlyContactsWithNumbers = true) { contacts ->
-                    allContacts = contacts
-                    favoriteContacts = ArrayList(contacts.filter { c -> c.starred == 1 })
-                    activity?.runOnUiThread {
-                        gotContacts(contacts)
-                    }
+                FastContactsLoader.getContacts(context, forceRefresh = true) { contacts ->
+                    applyLoadedContacts(contacts, null)
                 }
             }
         }

@@ -226,7 +226,13 @@ class ContactsAdapter(
 
     @SuppressLint("NotifyDataSetChanged")
     fun updateItems(newItems: List<Contact>, highlightText: String = "") {
-        if (newItems.hashCode() != contacts.hashCode()) {
+        val listChanged = newItems.size != contacts.size ||
+            newItems.indices.any { i ->
+                val a = newItems[i]
+                val b = contacts[i]
+                a.rawId != b.rawId || a.name != b.name || a.photoUri != b.photoUri || a.starred != b.starred
+            }
+        if (listChanged) {
             contacts = ArrayList(newItems)
             textToHighlight = highlightText
             notifyDataSetChanged()
@@ -300,9 +306,10 @@ class ContactsAdapter(
         val idsToRemove = contactsToRemove.map { it.rawId }.toMutableList() as ArrayList<Int>
 
         SimpleContactsHelper(activity).deleteContactRawIDs(idsToRemove) {
+            com.biscphone.helpers.ContactLookupCache.invalidate()
             activity.runOnUiThread {
                 if (contacts.isEmpty()) {
-                    refreshItemsListener?.refreshItems()
+                    refreshItemsListener?.refreshItems(invalidate = true)
                     finishActMode()
                 } else {
                     removeSelectedItems(positions)

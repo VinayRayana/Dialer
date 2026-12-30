@@ -40,6 +40,7 @@ import com.biscphone.fragments.ContactsFragment
 import com.biscphone.fragments.FavoritesFragment
 import com.biscphone.fragments.MyViewPagerFragment
 import com.biscphone.fragments.RecentsFragment
+import com.biscphone.helpers.FastContactsLoader
 import com.biscphone.helpers.OPEN_DIAL_PAD_AT_LAUNCH
 import com.biscphone.helpers.RecentsHelper
 import com.biscphone.helpers.SwipeActionCallback
@@ -105,6 +106,7 @@ class MainActivity : SimpleActivity() {
 
         setupTabs()
         Contact.sorting = config.sorting
+        FastContactsLoader.preloadAsync(applicationContext)
     }
 
     override fun onResume() {
@@ -518,9 +520,18 @@ class MainActivity : SimpleActivity() {
     }
 
     fun refreshFragments() {
-        cacheContacts()
-        getContactsFragment()?.refreshItems()
+        val contactsFragment = getContactsFragment()
+        if (contactsFragment != null) {
+            contactsFragment.refreshItems()
+        } else {
+            cacheContacts()
+        }
         getRecentsFragment()?.refreshItems()
+    }
+
+    fun updateCachedContacts(contacts: List<Contact>) {
+        cachedContacts.clear()
+        cachedContacts.addAll(contacts)
     }
 
     private fun getAllFragments(): ArrayList<MyViewPagerFragment<*>?> {
@@ -571,7 +582,7 @@ class MainActivity : SimpleActivity() {
 
     private fun showSortingDialog(showCustomSorting: Boolean) {
         ChangeSortingDialog(this, showCustomSorting) {
-            getContactsFragment()?.refreshItems {
+            getContactsFragment()?.refreshItems(invalidate = true) {
                 if (binding.mainMenu.isSearchOpen) {
                     getCurrentFragment()?.onSearchQueryChanged(binding.mainMenu.getCurrentQuery())
                 }
@@ -581,13 +592,13 @@ class MainActivity : SimpleActivity() {
 
     private fun showFilterDialog() {
         FilterContactSourcesDialog(this) {
-            getContactsFragment()?.refreshItems {
+            getContactsFragment()?.refreshItems(invalidate = true) {
                 if (binding.mainMenu.isSearchOpen) {
                     getCurrentFragment()?.onSearchQueryChanged(binding.mainMenu.getCurrentQuery())
                 }
             }
 
-            getRecentsFragment()?.refreshItems {
+            getRecentsFragment()?.refreshItems(invalidate = true) {
                 if (binding.mainMenu.isSearchOpen) {
                     getCurrentFragment()?.onSearchQueryChanged(binding.mainMenu.getCurrentQuery())
                 }
@@ -596,20 +607,9 @@ class MainActivity : SimpleActivity() {
     }
 
     fun cacheContacts() {
-        val privateCursor = getMyContactsCursor(favoritesOnly = false, withPhoneNumbersOnly = true)
-        ContactsHelper(this).getContacts(getAll = true, showOnlyContactsWithNumbers = true) { contacts ->
-            if (SMT_PRIVATE !in config.ignoredContactSources) {
-                val privateContacts = MyContactsContentProvider.getContacts(this, privateCursor)
-                if (privateContacts.isNotEmpty()) {
-                    contacts.addAll(privateContacts)
-                    contacts.sort()
-                }
-            }
-
+        FastContactsLoader.getContacts(this) { contacts ->
             try {
-                cachedContacts.clear()
-                cachedContacts.addAll(contacts)
-                com.biscphone.helpers.ContactLookupCache.seedFromContacts(applicationContext, contacts)
+                updateCachedContacts(contacts)
             } catch (ignored: Exception) {
             }
         }
