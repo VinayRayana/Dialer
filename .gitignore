@@ -4,10 +4,8 @@
 /local.properties
 /.idea/
 .DS_Store
-/build
+build/
 /captures
 keystore.jks
 keystore.properties
-fastlane/fastlane.json
-fastlane/report.xml
 .kotlin/

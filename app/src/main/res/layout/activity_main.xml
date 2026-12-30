@@ -6,7 +6,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <org.fossify.commons.views.MySearchMenu
+    <com.biscphone.commons.views.MySearchMenu
         android:id="@+id/main_menu"
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
@@ -19,7 +19,7 @@
         android:scrollbars="none"
         app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
-        <org.fossify.phone.views.SwipeAwareViewPager
+        <com.biscphone.views.SwipeAwareViewPager
             android:id="@+id/view_pager"
             android:layout_width="match_parent"
             android:layout_height="0dp"
@@ -28,7 +28,7 @@
             app:layout_constraintVertical_bias="0.0"
             tools:layout_editor_absoluteX="-205dp" />
 
-        <org.fossify.commons.views.MyFloatingActionButton
+        <com.biscphone.commons.views.MyFloatingActionButton
             android:id="@+id/main_dialpad_button"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

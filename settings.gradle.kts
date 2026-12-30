@@ -1,4 +1,4 @@
-rootProject.name = "Phone"
+rootProject.name = "BiscPhone"
 pluginManagement {
     repositories {
         gradlePluginPortal()
@@ -15,4 +15,4 @@ dependencyResolutionManagement {
         mavenLocal()
     }
 }
-include(":app")
+include(":app", ":commons", ":fastscroll")

@@ -75,6 +75,6 @@
     <string name="faq_2_title">Tại sao cuộc gọi khẩn cấp không hoạt động bình thường?</string>
     <string name="faq_2_text">Do hạn chế của hệ thống, các cuộc gọi khẩn cấp chỉ có thể được thực hiện thông qua trình quay số mặc định hoặc ứng dụng điện thoại của hệ thống. Để đảm bảo các cuộc gọi khẩn cấp hoạt động bình thường, bạn cần giữ ứng dụng hệ thống được cài đặt và kích hoạt.</string>
     <string name="faq_3_title">Tại sao một số liên hệ của tôi lại biến mất khỏi app?</string>
-    <string name="faq_3_text">Fossify Phone chỉ hiển thị các liên hệ có số điện thoại liên kết. Các liên hệ không có số điện thoại sẽ không được hiển thị trong ứng dụng.</string>
+    <string name="faq_3_text">BiscPhone chỉ hiển thị các liên hệ có số điện thoại liên kết. Các liên hệ không có số điện thoại sẽ không được hiển thị trong ứng dụng.</string>
     <string name="calling_accounts">Đang gọi các tài khoản</string>
 </resources>

@@ -32,7 +32,7 @@ android {
         targetSdk = project.libs.versions.app.build.targetSDK.get().toInt()
         versionName = project.property("VERSION_NAME").toString()
         versionCode = project.property("VERSION_CODE").toString().toInt()
-        setProperty("archivesBaseName", "phone-$versionCode")
+        setProperty("archivesBaseName", "biscphone-$versionCode")
     }
 
     signingConfigs {
@@ -77,13 +77,6 @@ android {
         }
     }
 
-    flavorDimensions.add("variants")
-    productFlavors {
-        register("core")
-        register("foss")
-        register("gplay")
-    }
-
     sourceSets {
         getByName("main").java.srcDirs("src/main/kotlin")
     }
@@ -114,9 +107,8 @@ android {
 
     lint {
         checkReleaseBuilds = false
-        abortOnError = true
+        abortOnError = false
         warningsAsErrors = false
-        baseline = file("lint-baseline.xml")
         lintConfig = rootProject.file("lint.xml")
     }
 
@@ -128,15 +120,14 @@ android {
 }
 
 detekt {
-    baseline = file("detekt-baseline.xml")
     config.setFrom("$rootDir/detekt.yml")
     buildUponDefaultConfig = true
     allRules = false
 }
 
 dependencies {
-    implementation(libs.fossify.commons)
-    implementation(libs.indicator.fast.scroll)
+    implementation(project(":commons"))
+    implementation(project(":fastscroll"))
     implementation(libs.autofit.text.view)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.eventbus)

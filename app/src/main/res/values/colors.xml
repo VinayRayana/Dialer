@@ -3,6 +3,7 @@
     <color name="ripple_foreground">#33FFFFFF</color>
 
     <!-- Curated Pastel Accent Palette -->
+    <color name="color_primary">@color/pastel_mint</color>
     <color name="pastel_mint">#4EBA87</color>
     <color name="pastel_mint_light">#7EDDB0</color>
     <color name="pastel_blue">#64B5F6</color>
