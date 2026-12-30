@@ -26,6 +26,7 @@ import com.biscphone.commons.extensions.getColorStateList
 import com.biscphone.commons.extensions.getColoredDrawableWithColor
 import com.biscphone.commons.extensions.getContrastColor
 import com.biscphone.commons.extensions.getMyContactsCursor
+import com.biscphone.commons.extensions.getProperBackgroundColor
 import com.biscphone.commons.extensions.getProperPrimaryColor
 import com.biscphone.commons.extensions.getProperTextColor
 import com.biscphone.commons.extensions.isDefaultDialer
@@ -115,26 +116,6 @@ class DialpadActivity : SimpleActivity() {
                 dialpadPlusHolder.isVisible = true
                 dialpad0Holder.visibility = View.INVISIBLE
             }
-
-            arrayOf(
-                dialpad0Holder,
-                dialpad1Holder,
-                dialpad2Holder,
-                dialpad3Holder,
-                dialpad4Holder,
-                dialpad5Holder,
-                dialpad6Holder,
-                dialpad7Holder,
-                dialpad8Holder,
-                dialpad9Holder,
-                dialpadPlusHolder,
-                dialpadAsteriskHolder,
-                dialpadHashtagHolder
-            ).forEach {
-                it.background =
-                    ResourcesCompat.getDrawable(resources, R.drawable.pill_background, theme)
-                it.background?.alpha = LOWER_ALPHA_INT
-            }
         }
 
         setupOptionsMenu()
@@ -202,10 +183,10 @@ class DialpadActivity : SimpleActivity() {
         binding.apply {
             val callIcon = resources.getColoredDrawableWithColor(
                 drawableId = R.drawable.ic_phone_vector,
-                color = properPrimaryColor.getContrastColor()
+                color = getColor(R.color.text_on_pastel)
             )
             dialpadCallButton.setImageDrawable(callIcon)
-            dialpadCallButton.background.applyColorFilter(properPrimaryColor)
+            dialpadCallButton.setBackgroundResource(R.drawable.bg_call_button_green)
 
             letterFastscroller.textColor = getProperTextColor().getColorStateList()
             letterFastscroller.pressedTextColor = properPrimaryColor
@@ -219,7 +200,7 @@ class DialpadActivity : SimpleActivity() {
         super.onResume()
         updateTextColors(binding.dialpadHolder)
         binding.dialpadClearChar.applyColorFilter(getProperTextColor())
-        setupTopAppBar(binding.dialpadAppbar, NavigationIcon.Arrow)
+        setupTopAppBar(binding.dialpadAppbar, NavigationIcon.Arrow, topBarColor = getProperBackgroundColor())
     }
 
     private fun setupOptionsMenu() {

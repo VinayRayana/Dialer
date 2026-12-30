@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Velvety dark matte base -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:centerColor="#0E1118"
+                android:endColor="#090B10"
+                android:startColor="#131722"
+                android:type="linear" />
+        </shape>
+    </item>
+    <!-- Subtle pastel mint ambient aurora glow behind caller avatar -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.5"
+                android:centerY="0.24"
+                android:endColor="#0067D5A4"
+                android:gradientRadius="260dp"
+                android:startColor="#2667D5A4"
+                android:type="radial" />
+        </shape>
+    </item>
+    <!-- Soft pastel lavender counter-glow at lower edge -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.82"
+                android:centerY="0.78"
+                android:endColor="#00C4B0F5"
+                android:gradientRadius="220dp"
+                android:startColor="#16C4B0F5"
+                android:type="radial" />
+        </shape>
+    </item>
+</layer-list>

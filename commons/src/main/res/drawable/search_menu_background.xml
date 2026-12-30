@@ -2,8 +2,27 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="rectangle">
-            <corners android:radius="@dimen/material_dialog_corner_radius" />
-            <solid android:color="?attr/colorPrimary" />
+            <gradient
+                android:angle="270"
+                android:centerColor="#16FFFFFF"
+                android:endColor="#0CFFFFFF"
+                android:startColor="#33FFFFFF"
+                android:type="linear" />
+            <corners android:radius="26dp" />
+        </shape>
+    </item>
+    <item
+        android:bottom="1dp"
+        android:left="1dp"
+        android:right="1dp"
+        android:top="1dp">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:endColor="#EE131720"
+                android:startColor="#F21B202C"
+                android:type="linear" />
+            <corners android:radius="25dp" />
         </shape>
     </item>
 </layer-list>

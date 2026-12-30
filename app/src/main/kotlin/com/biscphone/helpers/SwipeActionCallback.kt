@@ -71,8 +71,9 @@ class SwipeActionCallback(
     private val callIcon: Drawable? = ContextCompat.getDrawable(context, R.drawable.ic_phone_vector)
     private val smsIcon: Drawable? = ContextCompat.getDrawable(context, R.drawable.ic_sms_vector)
 
-    private val callBgColor = Color.parseColor("#4EBA87") // Pastel Mint Green
-    private val smsBgColor = Color.parseColor("#64B5F6")  // Pastel Sky Blue
+    private val callBgColor = Color.parseColor("#47B887") // Matte Pastel Mint
+    private val smsBgColor = Color.parseColor("#63AEEC")  // Matte Pastel Sky
+    private val cornerRadiusPx = context.resources.getDimension(R.dimen.card_corner_radius)
 
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var firedPosition: Int = RecyclerView.NO_POSITION
@@ -202,7 +203,7 @@ class SwipeActionCallback(
         c.save()
         c.clipRect(bgRect)
 
-        c.drawRoundRect(bgRect, 28f, 28f, bgPaint)
+        c.drawRoundRect(bgRect, cornerRadiusPx, cornerRadiusPx, bgPaint)
 
         icon?.let { drawable ->
             val itemHeight = itemView.bottom - itemView.top

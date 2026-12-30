@@ -486,7 +486,6 @@ class RecentCallsAdapter(
             allowLongClick = refreshItemsListener != null && !call.isUnknownNumber
         ) { _, _ ->
             binding.apply {
-                root.setupViewBackground(activity)
                 root.animate().cancel()
                 root.alpha = 1f
                 root.translationX = 0f

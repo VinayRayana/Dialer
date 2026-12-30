@@ -105,12 +105,10 @@ open class MySearchMenu(context: Context, attrs: AttributeSet) : MyAppBarLayout(
     fun updateColors() {
         val backgroundColor = context.getProperBackgroundColor()
         val contrastColor = backgroundColor.getContrastColor()
+        val primaryColor = context.getProperPrimaryColor()
 
         setBackgroundColor(backgroundColor)
-        binding.topToolbarSearchIcon.applyColorFilter(contrastColor)
-        binding.toolbarContainer.background?.applyColorFilter(
-            color = context.getProperPrimaryColor().adjustAlpha(LOWER_ALPHA)
-        )
+        binding.topToolbarSearchIcon.applyColorFilter(if (isSearchOpen) contrastColor else primaryColor)
         binding.topToolbarSearch.setTextColor(contrastColor)
         binding.topToolbarSearch.setHintTextColor(contrastColor.adjustAlpha(MEDIUM_ALPHA))
         (context as? BaseSimpleActivity)?.updateTopBarColors(this, backgroundColor)

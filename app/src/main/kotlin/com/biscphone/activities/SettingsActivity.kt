@@ -13,6 +13,7 @@ import com.biscphone.commons.dialogs.RadioGroupDialog
 import com.biscphone.commons.extensions.baseConfig
 import com.biscphone.commons.extensions.beVisibleIf
 import com.biscphone.commons.extensions.getFontSizeText
+import com.biscphone.commons.extensions.getProperBackgroundColor
 import com.biscphone.commons.extensions.getProperPrimaryColor
 import com.biscphone.commons.extensions.showErrorToast
 import com.biscphone.commons.extensions.toast
@@ -89,7 +90,7 @@ class SettingsActivity : SimpleActivity() {
 
     override fun onResume() {
         super.onResume()
-        setupTopAppBar(binding.settingsAppbar, NavigationIcon.Arrow)
+        setupTopAppBar(binding.settingsAppbar, NavigationIcon.Arrow, topBarColor = getProperBackgroundColor())
 
         setupCustomizeColors()
         setupUseEnglish()

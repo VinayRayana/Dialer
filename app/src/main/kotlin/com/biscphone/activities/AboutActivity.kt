@@ -6,6 +6,7 @@ import com.biscphone.BuildConfig
 import com.biscphone.R
 import com.biscphone.commons.activities.FAQActivity
 import com.biscphone.commons.activities.LicenseActivity
+import com.biscphone.commons.extensions.getProperBackgroundColor
 import com.biscphone.commons.extensions.getProperPrimaryColor
 import com.biscphone.commons.extensions.updateTextColors
 import com.biscphone.commons.extensions.viewBinding
@@ -48,9 +49,10 @@ class AboutActivity : SimpleActivity() {
 
     override fun onResume() {
         super.onResume()
-        setupTopAppBar(binding.aboutAppbar, NavigationIcon.Arrow)
+        setupTopAppBar(binding.aboutAppbar, NavigationIcon.Arrow, topBarColor = getProperBackgroundColor())
         updateTextColors(binding.aboutHolder)
         binding.aboutAppName.setTextColor(getProperPrimaryColor())
+        binding.aboutAppVersion.setTextColor(getColor(R.color.pastel_mint_light))
     }
 
     private fun launchFAQ() {

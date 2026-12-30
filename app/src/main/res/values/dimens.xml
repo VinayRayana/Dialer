@@ -2,31 +2,31 @@
 <resources>
     <dimen name="dialpad_button_size">68dp</dimen>
     <dimen name="dialpad_button_size_small">50dp</dimen>
-    <dimen name="incoming_call_arrow_size">50dp</dimen>
+    <dimen name="incoming_call_arrow_size">46dp</dimen>
     <dimen name="incoming_call_button_size">72dp</dimen>
     <dimen name="call_notification_button_size">40dp</dimen>
-    <dimen name="caller_avatar_max_size">172dp</dimen>
-    <dimen name="end_call_button_margin">34dp</dimen>
+    <dimen name="caller_avatar_max_size">156dp</dimen>
+    <dimen name="end_call_button_margin">32dp</dimen>
     <dimen name="dialpad_bottom_padding">114dp</dimen>
-    <dimen name="call_control_max_height">240dp</dimen>
-    <dimen name="call_control_button_size">72dp</dimen>
-    <dimen name="recyclerview_fab_padding">100dp</dimen>
+    <dimen name="call_control_max_height">236dp</dimen>
+    <dimen name="call_control_button_size">68dp</dimen>
+    <dimen name="recyclerview_fab_padding">124dp</dimen>
 
-    <dimen name="caller_name_text_size">34sp</dimen>
-    <dimen name="call_status_text_size">20sp</dimen>
+    <dimen name="caller_name_text_size">32sp</dimen>
+    <dimen name="call_status_text_size">16sp</dimen>
 
     <!-- keep these 2 values in dp to avoid scaling -->
     <dimen name="dialpad_text_size">28dp</dimen>
-    <dimen name="dialpad_letters_text_size">12dp</dimen>
+    <dimen name="dialpad_letters_text_size">11dp</dimen>
 
-    <!-- Modern UI Design Tokens -->
-    <dimen name="card_corner_radius">16dp</dimen>
-    <dimen name="search_bar_corner_radius">28dp</dimen>
-    <dimen name="pill_corner_radius">16dp</dimen>
-    <dimen name="pill_badge_radius">8dp</dimen>
-    <dimen name="bottom_bar_height">64dp</dimen>
-    <dimen name="bottom_bar_pill_radius">16dp</dimen>
-    <dimen name="call_row_avatar_size">48dp</dimen>
-    <dimen name="contact_row_avatar_size">48dp</dimen>
+    <!-- BiscPhone Matte Liquid Glass Design Tokens -->
+    <dimen name="card_corner_radius">20dp</dimen>
+    <dimen name="search_bar_corner_radius">26dp</dimen>
+    <dimen name="pill_corner_radius">20dp</dimen>
+    <dimen name="pill_badge_radius">10dp</dimen>
+    <dimen name="bottom_bar_height">66dp</dimen>
+    <dimen name="bottom_bar_pill_radius">30dp</dimen>
+    <dimen name="call_row_avatar_size">46dp</dimen>
+    <dimen name="contact_row_avatar_size">46dp</dimen>
     <dimen name="overlay_top_margin">36dp</dimen>
 </resources>

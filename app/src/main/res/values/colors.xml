@@ -1,39 +1,58 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ripple_foreground">#33FFFFFF</color>
+    <color name="ripple_foreground">#22FFFFFF</color>
+    <color name="ripple_pastel_mint">#3367D5A4</color>
 
-    <!-- Curated Pastel Accent Palette -->
+    <!-- BiscPhone Curated Pastel Accent Palette -->
     <color name="color_primary">@color/pastel_mint</color>
-    <color name="pastel_mint">#4EBA87</color>
-    <color name="pastel_mint_light">#7EDDB0</color>
-    <color name="pastel_blue">#64B5F6</color>
-    <color name="pastel_coral">#FF7582</color>
-    <color name="pastel_lavender">#B39DDB</color>
-    <color name="pastel_amber">#FFE082</color>
+    <color name="pastel_mint">#67D5A4</color>
+    <color name="pastel_mint_deep">#49B585</color>
+    <color name="pastel_mint_light">#9EECCB</color>
+    <color name="pastel_mint_tint">#2467D5A4</color>
+    <color name="pastel_mint_stroke">#4867D5A4</color>
+
+    <color name="pastel_blue">#7CC4FA</color>
+    <color name="pastel_blue_tint">#247CC4FA</color>
+    <color name="pastel_coral">#FF8A96</color>
+    <color name="pastel_coral_deep">#E56574</color>
+    <color name="pastel_coral_tint">#26FF8A96</color>
+    <color name="pastel_lavender">#C4B0F5</color>
+    <color name="pastel_lavender_tint">#24C4B0F5</color>
+    <color name="pastel_amber">#FFD599</color>
 
     <!-- Semantic Call Colors -->
     <color name="color_missed_call">@color/pastel_coral</color>
     <color name="color_outgoing_call">@color/pastel_mint</color>
     <color name="color_incoming_call">@color/pastel_blue</color>
 
-    <!-- Dark & Translucent Tonal Surfaces -->
-    <color name="dark_surface_base">#101216</color>
-    <color name="dark_surface_card">#181B22</color>
-    <color name="dark_surface_card_stroke">#1AFFFFFF</color>
-    <color name="dark_surface_chip">#222732</color>
-    <color name="dark_surface_chip_stroke">#26FFFFFF</color>
-    <color name="dark_surface_translucent">#222732</color>
-    <color name="dark_surface_translucent_high">#323846</color>
+    <!-- Dark Velvet Matte & Liquid Glass Tonal Surfaces -->
+    <color name="dark_surface_base">#0B0D12</color>
+    <color name="dark_surface_elevated">#12151E</color>
+    <color name="dark_surface_card">#161A24</color>
+    <color name="dark_surface_card_top">#1B202C</color>
+    <color name="dark_surface_card_bottom">#131720</color>
+    <color name="dark_surface_card_stroke">#22FFFFFF</color>
+    <color name="dark_surface_card_stroke_top">#30FFFFFF</color>
+    <color name="dark_surface_card_stroke_bottom">#0DFFFFFF</color>
+    <color name="dark_surface_chip">#1D2230</color>
+    <color name="dark_surface_chip_bottom">#151924</color>
+    <color name="dark_surface_chip_stroke">#28FFFFFF</color>
+    <color name="dark_surface_translucent">#CC161A24</color>
+    <color name="dark_surface_translucent_high">#E61B202C</color>
+    <color name="glass_dock_top">#F2191E2A</color>
+    <color name="glass_dock_bottom">#EB11141C</color>
 
     <!-- Text Tokens -->
-    <color name="text_primary_dark">#F1F3F4</color>
-    <color name="text_secondary_dark">#9AA0A6</color>
+    <color name="text_primary_dark">#F2F4F8</color>
+    <color name="text_secondary_dark">#949EB2</color>
+    <color name="text_tertiary_dark">#667085</color>
+    <color name="text_on_pastel">#0B1712</color>
 
     <!-- SIM Pill Badge Colors -->
-    <color name="sim_1_pill_bg">#264EBA87</color>
-    <color name="sim_1_pill_text">#7EDDB0</color>
-    <color name="sim_2_pill_bg">#26B39DDB</color>
-    <color name="sim_2_pill_text">#D1C4E9</color>
-    <color name="sim_neutral_pill_bg">#1AFFFFFF</color>
-    <color name="sim_neutral_pill_text">#E0E0E0</color>
+    <color name="sim_1_pill_bg">#2467D5A4</color>
+    <color name="sim_1_pill_text">#9EECCB</color>
+    <color name="sim_2_pill_bg">#24C4B0F5</color>
+    <color name="sim_2_pill_text">#DDD0FF</color>
+    <color name="sim_neutral_pill_bg">#1CFFFFFF</color>
+    <color name="sim_neutral_pill_text">#E2E7F0</color>
 </resources>

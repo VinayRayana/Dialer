@@ -1,13 +1,67 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="@color/ripple_foreground">
+    android:color="@color/ripple_pastel_mint">
     <item>
-        <shape android:shape="rectangle">
-            <solid android:color="@color/dark_surface_card" />
-            <stroke
-                android:width="1dp"
-                android:color="@color/dark_surface_card_stroke" />
-            <corners android:radius="@dimen/card_corner_radius" />
-        </shape>
+        <selector>
+            <item android:state_selected="true">
+                <layer-list>
+                    <item>
+                        <shape android:shape="rectangle">
+                            <gradient
+                                android:angle="270"
+                                android:endColor="#2267D5A4"
+                                android:startColor="#6667D5A4"
+                                android:type="linear" />
+                            <corners android:radius="@dimen/card_corner_radius" />
+                        </shape>
+                    </item>
+                    <item
+                        android:bottom="1dp"
+                        android:left="1dp"
+                        android:right="1dp"
+                        android:top="1dp">
+                        <shape android:shape="rectangle">
+                            <gradient
+                                android:angle="270"
+                                android:endColor="#241E302A"
+                                android:startColor="#30243D34"
+                                android:type="linear" />
+                            <corners android:radius="19dp" />
+                        </shape>
+                    </item>
+                </layer-list>
+            </item>
+            <item>
+                <layer-list>
+                    <!-- Specular liquid-glass rim -->
+                    <item>
+                        <shape android:shape="rectangle">
+                            <gradient
+                                android:angle="270"
+                                android:centerColor="#14FFFFFF"
+                                android:endColor="#0AFFFFFF"
+                                android:startColor="#2CFFFFFF"
+                                android:type="linear" />
+                            <corners android:radius="@dimen/card_corner_radius" />
+                        </shape>
+                    </item>
+                    <!-- Frosted dark matte core -->
+                    <item
+                        android:bottom="1dp"
+                        android:left="1dp"
+                        android:right="1dp"
+                        android:top="1dp">
+                        <shape android:shape="rectangle">
+                            <gradient
+                                android:angle="270"
+                                android:endColor="#F012151E"
+                                android:startColor="#F51A1F2B"
+                                android:type="linear" />
+                            <corners android:radius="19dp" />
+                        </shape>
+                    </item>
+                </layer-list>
+            </item>
+        </selector>
     </item>
 </ripple>

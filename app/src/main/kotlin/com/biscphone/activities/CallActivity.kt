@@ -210,25 +210,6 @@ class CallActivity : SimpleActivity() {
             dialpad8Holder.setOnClickListener { dialpadPressed('8') }
             dialpad9Holder.setOnClickListener { dialpadPressed('9') }
 
-            arrayOf(
-                dialpad0Holder,
-                dialpad1Holder,
-                dialpad2Holder,
-                dialpad3Holder,
-                dialpad4Holder,
-                dialpad5Holder,
-                dialpad6Holder,
-                dialpad7Holder,
-                dialpad8Holder,
-                dialpad9Holder,
-                dialpadPlusHolder,
-                dialpadAsteriskHolder,
-                dialpadHashtagHolder
-            ).forEach {
-                it.background = ResourcesCompat.getDrawable(resources, R.drawable.pill_background, theme)
-                it.background?.alpha = LOWER_ALPHA_INT
-            }
-
             dialpad0Holder.setOnLongClickListener { dialpadPressed('+'); true }
             dialpadAsteriskHolder.setOnClickListener { dialpadPressed('*') }
             dialpadHashtagHolder.setOnClickListener { dialpadPressed('#') }
@@ -236,26 +217,17 @@ class CallActivity : SimpleActivity() {
             dialpadClearChar.setOnLongClickListener { clearInput() }
         }
 
-        dialpadWrapper.setBackgroundColor(
-            if (isSystemInDarkMode()) {
-                getProperBackgroundColor().lightenColor(2)
-            } else {
-                getProperBackgroundColor()
-            }
-        )
-
         arrayOf(dialpadClose, callSimImage, dialpadClearChar).forEach {
             it.applyColorFilter(getProperTextColor())
         }
 
         val bgColor = getProperBackgroundColor()
-        val inactiveColor = getInactiveButtonColor()
         arrayOf(
             callToggleMicrophone, callToggleSpeaker, callDialpad,
             callToggleHold, callAdd, callSwap, callMerge, callManage
         ).forEach {
+            it.setBackgroundResource(R.drawable.bg_call_control_glass)
             it.applyColorFilter(bgColor.getContrastColor())
-            it.background.applyColorFilter(inactiveColor)
         }
 
         arrayOf(
@@ -651,10 +623,7 @@ class CallActivity : SimpleActivity() {
                             else -> R.drawable.ic_phone_vector
                         }
 
-                        val rippleBg = resources.getDrawable(R.drawable.ic_call_accept, theme) as RippleDrawable
-                        val layerDrawable = rippleBg.findDrawableByLayerId(R.id.accept_call_background_holder) as LayerDrawable
-                        layerDrawable.setDrawableByLayerId(R.id.accept_call_icon, getDrawable(acceptDrawableId))
-                        binding.callAccept.setImageDrawable(rippleBg)
+                        binding.callAccept.setImageResource(acceptDrawableId)
                     }
                 }
             }
@@ -902,11 +871,10 @@ class CallActivity : SimpleActivity() {
 
     private fun toggleButtonColor(view: ImageView, enabled: Boolean) {
         if (enabled) {
-            val color = getActiveButtonColor()
-            view.background.applyColorFilter(color)
-            view.applyColorFilter(color.getContrastColor())
+            view.setBackgroundResource(R.drawable.bg_call_control_active)
+            view.applyColorFilter(getColor(R.color.text_on_pastel))
         } else {
-            view.background.applyColorFilter(getInactiveButtonColor())
+            view.setBackgroundResource(R.drawable.bg_call_control_glass)
             view.applyColorFilter(getProperBackgroundColor().getContrastColor())
         }
     }

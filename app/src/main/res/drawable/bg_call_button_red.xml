@@ -1,9 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="@color/ripple_foreground">
+    android:color="#44FFFFFF">
     <item>
-        <shape android:shape="oval">
-            <solid android:color="@color/pastel_coral" />
-        </shape>
+        <layer-list>
+            <item>
+                <shape android:shape="oval">
+                    <gradient
+                        android:angle="270"
+                        android:endColor="#40FF8A96"
+                        android:startColor="#AAFFC2C9"
+                        android:type="linear" />
+                </shape>
+            </item>
+            <item
+                android:bottom="1.2dp"
+                android:left="1.2dp"
+                android:right="1.2dp"
+                android:top="1.2dp">
+                <shape android:shape="oval">
+                    <gradient
+                        android:angle="270"
+                        android:endColor="@color/pastel_coral_deep"
+                        android:startColor="@color/pastel_coral"
+                        android:type="linear" />
+                </shape>
+            </item>
+        </layer-list>
     </item>
 </ripple>
