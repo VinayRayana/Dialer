@@ -5,6 +5,25 @@
     <string name="toasted_biscuit_theme_title">Toasted Biscuit</string>
     <string name="toasted_biscuit_theme_subtitle">Secret accent unlocked by BiscuitBreaker</string>
     <string name="biscuit_breaker_unlocked_toast">BiscuitBreaker mode unlocked! Toasted Biscuit accent revealed.</string>
+
+    <!-- Tutorial / Quick Guide -->
+    <string name="quick_guide">Quick guide</string>
+    <string name="tutorial_skip">Skip</string>
+    <string name="tutorial_get_started">Get Started</string>
+    <string name="tutorial_done">Done</string>
+    <string name="tutorial_welcome_title">Welcome to BiscPhone</string>
+    <string name="tutorial_welcome_subtitle">A quick look at what sets it apart</string>
+    <string name="tutorial_swipe_title">Swipe to Call &amp; Text</string>
+    <string name="tutorial_swipe_desc">Swipe right on any contact or call to dial instantly, or swipe left to text. Tap any row to view full details without leaving the app.</string>
+    <string name="tutorial_chip_swipe_right">→ Swipe right: Call</string>
+    <string name="tutorial_chip_swipe_left">← Swipe left: SMS</string>
+    <string name="tutorial_call_screen_title">Liquid-Glass Calls &amp; Live Alerts</string>
+    <string name="tutorial_call_screen_desc">Slide the frosted pill right to accept or left to decline with live ambient glow. Minimize active calls cleanly into native Live Alerts.</string>
+    <string name="tutorial_filter_title">Instant Missed Filter &amp; Fast Search</string>
+    <string name="tutorial_filter_desc">Switch between All and Missed calls with one tap at the top of Call History, and edit or save contacts directly in-app.</string>
+    <string name="tutorial_style_title">Custom Fonts &amp; Pitch-Black AMOLED</string>
+    <string name="tutorial_style_desc">Import any .ttf or .otf font and tune your accent colors in Settings — crafted for pure pitch-black displays.</string>
+    <string name="tutorial_easter_egg_clue">Psst… something toasted is hiding in About, if you\'re persistent enough to crack it.</string>
     <string name="default_phone_app_prompt">Please make this app the default Phone app</string>
     <string name="allow_displaying_over_other_apps">Please allow displaying over other apps for reliable behaviour</string>
 

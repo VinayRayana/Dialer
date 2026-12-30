@@ -1,0 +1,382 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/tutorial_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/dark_surface_base">
+
+    <!-- Minimal top bar (Skip on first launch / Back arrow when opened from About) -->
+    <FrameLayout
+        android:id="@+id/tutorial_top_bar"
+        android:layout_width="0dp"
+        android:layout_height="48dp"
+        android:paddingHorizontal="14dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <ImageView
+            android:id="@+id/tutorial_back_btn"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_gravity="start|center_vertical"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/back"
+            android:padding="9dp"
+            android:src="@drawable/ic_arrow_left_vector"
+            android:visibility="gone"
+            tools:visibility="visible" />
+
+        <com.biscphone.commons.views.MyTextView
+            android:id="@+id/tutorial_skip_btn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end|center_vertical"
+            android:alpha="0.65"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:fontFamily="@font/space_grotesk_medium"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="8dp"
+            android:text="@string/tutorial_skip"
+            android:textSize="13sp" />
+
+    </FrameLayout>
+
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/tutorial_scroll"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:clipToPadding="false"
+        android:overScrollMode="always"
+        android:scrollbars="none"
+        app:layout_constraintBottom_toTopOf="@+id/tutorial_bottom_bar"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/tutorial_top_bar">
+
+        <LinearLayout
+            android:id="@+id/tutorial_content_holder"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="18dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="18dp">
+
+            <!-- Compact Brand Hero -->
+            <LinearLayout
+                android:id="@+id/tutorial_hero"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="20dp"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:id="@+id/tutorial_app_icon"
+                    android:layout_width="60dp"
+                    android:layout_height="60dp"
+                    android:contentDescription="@string/app_name"
+                    android:src="@mipmap/ic_launcher" />
+
+                <com.biscphone.commons.views.MyTextView
+                    android:id="@+id/tutorial_title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:fontFamily="@font/space_grotesk_semibold"
+                    android:text="@string/tutorial_welcome_title"
+                    android:textSize="22sp" />
+
+                <com.biscphone.commons.views.MyTextView
+                    android:id="@+id/tutorial_subtitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:alpha="0.65"
+                    android:gravity="center"
+                    android:text="@string/tutorial_welcome_subtitle"
+                    android:textSize="13sp" />
+
+            </LinearLayout>
+
+            <!-- Feature 1: Swipe to Call & Message -->
+            <LinearLayout
+                android:id="@+id/tutorial_card_swipe"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:background="@drawable/bg_glass_section_card"
+                android:gravity="top"
+                android:orientation="horizontal"
+                android:padding="15dp">
+
+                <ImageView
+                    android:id="@+id/tutorial_icon_swipe"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:contentDescription="@null"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_phone_vector" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <com.biscphone.commons.views.MyTextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/space_grotesk_semibold"
+                        android:text="@string/tutorial_swipe_title"
+                        android:textSize="14.5sp" />
+
+                    <com.biscphone.commons.views.MyTextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:alpha="0.68"
+                        android:lineSpacingExtra="2dp"
+                        android:text="@string/tutorial_swipe_desc"
+                        android:textSize="12.5sp" />
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="9dp"
+                        android:orientation="horizontal">
+
+                        <com.biscphone.commons.views.MyTextView
+                            android:id="@+id/tutorial_chip_swipe_call"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="8dp"
+                            android:fontFamily="@font/space_grotesk_medium"
+                            android:paddingHorizontal="9dp"
+                            android:paddingVertical="3dp"
+                            android:text="@string/tutorial_chip_swipe_right"
+                            android:textSize="11sp" />
+
+                        <com.biscphone.commons.views.MyTextView
+                            android:id="@+id/tutorial_chip_swipe_sms"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/space_grotesk_medium"
+                            android:paddingHorizontal="9dp"
+                            android:paddingVertical="3dp"
+                            android:text="@string/tutorial_chip_swipe_left"
+                            android:textSize="11sp" />
+
+                    </LinearLayout>
+
+                </LinearLayout>
+
+            </LinearLayout>
+
+            <!-- Feature 2: Liquid-Glass Call Screen & Live Alerts -->
+            <LinearLayout
+                android:id="@+id/tutorial_card_call"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:background="@drawable/bg_glass_section_card"
+                android:gravity="top"
+                android:orientation="horizontal"
+                android:padding="15dp">
+
+                <ImageView
+                    android:id="@+id/tutorial_icon_call"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:contentDescription="@null"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_call_accept" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <com.biscphone.commons.views.MyTextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/space_grotesk_semibold"
+                        android:text="@string/tutorial_call_screen_title"
+                        android:textSize="14.5sp" />
+
+                    <com.biscphone.commons.views.MyTextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:alpha="0.68"
+                        android:lineSpacingExtra="2dp"
+                        android:text="@string/tutorial_call_screen_desc"
+                        android:textSize="12.5sp" />
+
+                </LinearLayout>
+
+            </LinearLayout>
+
+            <!-- Feature 3: Quick Missed Filter & In-App Details -->
+            <LinearLayout
+                android:id="@+id/tutorial_card_filter"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:background="@drawable/bg_glass_section_card"
+                android:gravity="top"
+                android:orientation="horizontal"
+                android:padding="15dp">
+
+                <ImageView
+                    android:id="@+id/tutorial_icon_filter"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:contentDescription="@null"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_filter_vector" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <com.biscphone.commons.views.MyTextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/space_grotesk_semibold"
+                        android:text="@string/tutorial_filter_title"
+                        android:textSize="14.5sp" />
+
+                    <com.biscphone.commons.views.MyTextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:alpha="0.68"
+                        android:lineSpacingExtra="2dp"
+                        android:text="@string/tutorial_filter_desc"
+                        android:textSize="12.5sp" />
+
+                </LinearLayout>
+
+            </LinearLayout>
+
+            <!-- Feature 4: Custom Fonts & AMOLED Personalization -->
+            <LinearLayout
+                android:id="@+id/tutorial_card_style"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp"
+                android:background="@drawable/bg_glass_section_card"
+                android:gravity="top"
+                android:orientation="horizontal"
+                android:padding="15dp">
+
+                <ImageView
+                    android:id="@+id/tutorial_icon_style"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:contentDescription="@null"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_edit_vector" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <com.biscphone.commons.views.MyTextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/space_grotesk_semibold"
+                        android:text="@string/tutorial_style_title"
+                        android:textSize="14.5sp" />
+
+                    <com.biscphone.commons.views.MyTextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:alpha="0.68"
+                        android:lineSpacingExtra="2dp"
+                        android:text="@string/tutorial_style_desc"
+                        android:textSize="12.5sp" />
+
+                </LinearLayout>
+
+            </LinearLayout>
+
+            <!-- Subtle Easter Egg Clue Whisper -->
+            <LinearLayout
+                android:id="@+id/tutorial_easter_egg_clue"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_biscuit_badge"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="11dp">
+
+                <ImageView
+                    android:id="@+id/tutorial_clue_icon"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:alpha="0.88"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_biscuit_cracked_vector" />
+
+                <com.biscphone.commons.views.MyTextView
+                    android:id="@+id/tutorial_clue_text"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/space_grotesk_medium"
+                    android:lineSpacingExtra="1.5dp"
+                    android:text="@string/tutorial_easter_egg_clue"
+                    android:textColor="#F2C58B"
+                    android:textSize="11.5sp"
+                    android:textStyle="italic" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+    </androidx.core.widget.NestedScrollView>
+
+    <!-- Pinned Bottom CTA -->
+    <FrameLayout
+        android:id="@+id/tutorial_bottom_bar"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="18dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="18dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
+
+        <com.biscphone.commons.views.MyTextView
+            android:id="@+id/tutorial_cta_button"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:clickable="true"
+            android:elevation="8dp"
+            android:focusable="true"
+            android:fontFamily="@font/space_grotesk_semibold"
+            android:gravity="center"
+            android:text="@string/tutorial_get_started"
+            android:textSize="15sp" />
+
+    </FrameLayout>
+
+</androidx.constraintlayout.widget.ConstraintLayout>

@@ -70,6 +70,13 @@
             android:parentActivityName=".activities.MainActivity" />
 
         <activity
+            android:name=".activities.TutorialActivity"
+            android:configChanges="orientation|screenSize"
+            android:exported="false"
+            android:label="@string/quick_guide"
+            android:parentActivityName=".activities.MainActivity" />
+
+        <activity
             android:name=".activities.ContactDetailsActivity"
             android:configChanges="orientation|screenSize"
             android:exported="false"

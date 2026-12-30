@@ -57,6 +57,7 @@ class MainActivity : SimpleActivity() {
 
     private var launchedDialer = false
     private var fragmentsInitialized = false
+    private var hasLaunchedTutorialThisSession = false
     private var storedShowTabs = 0
     private var storedFontSize = 0
     private var storedStartNameWithSurname = false
@@ -263,6 +264,18 @@ class MainActivity : SimpleActivity() {
                 getContactsFragment()?.setupFragment()
                 getContactsFragment()?.refreshItems(invalidate = true)
                 getRecentsFragment()?.refreshItems(invalidate = true)
+            }
+            maybeShowTutorialOnFirstLaunch()
+        }
+    }
+
+    private fun maybeShowTutorialOnFirstLaunch() {
+        if (!config.hasSeenTutorial && !hasLaunchedTutorialThisSession && !isFinishing && !isDestroyed) {
+            hasLaunchedTutorialThisSession = true
+            config.hasSeenTutorial = true
+            Intent(this, TutorialActivity::class.java).apply {
+                putExtra(TutorialActivity.EXTRA_IS_FIRST_LAUNCH, true)
+                startActivity(this)
             }
         }
     }

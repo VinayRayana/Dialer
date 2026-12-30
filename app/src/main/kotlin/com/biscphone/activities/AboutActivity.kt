@@ -64,6 +64,10 @@ class AboutActivity : SimpleActivity() {
                 applyThemeColors()
             }
 
+            aboutGuideHolder.setOnClickListener {
+                startActivity(Intent(this@AboutActivity, TutorialActivity::class.java))
+            }
+
             aboutFaqHolder.setOnClickListener {
                 launchFAQ()
             }

@@ -150,4 +150,8 @@ class Config(context: Context) : BaseConfig(context) {
     var preBiscuitTextColor: Int
         get() = prefs.getInt("pre_biscuit_text_color", 0xFFF2F4F8.toInt())
         set(color) = prefs.edit().putInt("pre_biscuit_text_color", color).apply()
+
+    var hasSeenTutorial: Boolean
+        get() = prefs.getBoolean(HAS_SEEN_TUTORIAL, false)
+        set(seen) = prefs.edit().putBoolean(HAS_SEEN_TUTORIAL, seen).apply()
 }
