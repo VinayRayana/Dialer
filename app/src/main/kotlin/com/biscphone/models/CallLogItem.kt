@@ -1,7 +1,5 @@
 package com.biscphone.models
 
-import com.biscphone.commons.helpers.DAY_SECONDS
-
 sealed class CallLogItem {
     data class Date(
         val timestamp: Long,
@@ -10,7 +8,7 @@ sealed class CallLogItem {
 
     fun getItemId(): Int {
         return when (this) {
-            is Date -> -(timestamp / (DAY_SECONDS * 1000L)).toInt()
+            is Date -> -(dayCode.replace("-", "").toIntOrNull() ?: ((dayCode.hashCode() and 0x7FFFFFFF).coerceAtLeast(2)))
             is RecentCall -> id
         }
     }

@@ -39,6 +39,7 @@ import com.biscphone.helpers.SwipeActionCallback
 import com.biscphone.interfaces.RefreshItemsListener
 import com.biscphone.models.CallLogItem
 import com.biscphone.models.RecentCall
+import java.util.concurrent.atomic.AtomicLong
 
 class RecentsFragment(
     context: Context, attributeSet: AttributeSet,
@@ -49,9 +50,13 @@ class RecentsFragment(
     private var recentsAdapter: RecentCallsAdapter? = null
 
     private var searchQuery: String? = null
+    private val searchGeneration = AtomicLong(0L)
     private var recentsHelper = RecentsHelper(context)
     private val mainHandler = Handler(Looper.getMainLooper())
     private var isObserverRegistered = false
+    private val debouncedSearchRunnable = Runnable {
+        updateSearchResult()
+    }
     private val debouncedRefreshRunnable = Runnable {
         refreshCallLog(loadAll = false)
     }
@@ -72,6 +77,7 @@ class RecentsFragment(
         super.onDetachedFromWindow()
         unregisterCallLogObserver()
         mainHandler.removeCallbacks(debouncedRefreshRunnable)
+        mainHandler.removeCallbacks(debouncedSearchRunnable)
     }
 
     private fun registerCallLogObserver() {
@@ -151,6 +157,8 @@ class RecentsFragment(
 
     override fun onSearchClosed() {
         searchQuery = null
+        searchGeneration.incrementAndGet()
+        mainHandler.removeCallbacks(debouncedSearchRunnable)
         com.biscphone.helpers.BiscuitEasterEgg.applySearchPlaceholder(
             context = context,
             textView = binding.recentsPlaceholder,
@@ -167,14 +175,40 @@ class RecentsFragment(
 
     override fun onSearchQueryChanged(text: String) {
         searchQuery = text
-        updateSearchResult()
+        mainHandler.removeCallbacks(debouncedSearchRunnable)
+        if (text.isBlank()) {
+            updateSearchResult()
+        } else {
+            mainHandler.postDelayed(debouncedSearchRunnable, 55L)
+        }
     }
 
     @Suppress("UNCHECKED_CAST")
     private fun updateSearchResult() {
+        val rawQuery = searchQuery ?: return
+        val fixedText = rawQuery.trim().replace("\\s+".toRegex(), " ")
+        val generation = searchGeneration.incrementAndGet()
+        val snapshot = allRecentCalls
+
+        if (fixedText.isEmpty()) {
+            com.biscphone.helpers.BiscuitEasterEgg.applySearchPlaceholder(
+                context = context,
+                textView = binding.recentsPlaceholder,
+                query = null,
+                defaultText = context.getString(
+                    if (context.hasPermission(PERMISSION_READ_CALL_LOG)) R.string.no_previous_calls
+                    else R.string.could_not_access_the_call_history
+                ),
+                defaultColor = context.getProperTextColor()
+            )
+            showOrHidePlaceholder(snapshot.isEmpty())
+            recentsAdapter?.updateItems(snapshot, "")
+            return
+        }
+
         ensureBackgroundThread {
-            val fixedText = searchQuery!!.trim().replace("\\s+".toRegex(), " ")
-            val recentCalls = allRecentCalls
+            if (generation != searchGeneration.get()) return@ensureBackgroundThread
+            val recentCalls = snapshot
                 .filterIsInstance<RecentCall>()
                 .filter {
                     it.name.contains(fixedText, true) || it.doesContainPhoneNumber(fixedText)
@@ -185,8 +219,10 @@ class RecentsFragment(
                         .thenByDescending { it.startTS }
                 )
 
-            prepareCallLog(recentCalls) {
+            prepareCallLog(recentCalls) { grouped ->
+                if (generation != searchGeneration.get()) return@prepareCallLog
                 activity?.runOnUiThread {
+                    if (generation != searchGeneration.get()) return@runOnUiThread
                     if (recentCalls.isEmpty()) {
                         com.biscphone.helpers.BiscuitEasterEgg.applySearchPlaceholder(
                             context = context,
@@ -197,7 +233,7 @@ class RecentsFragment(
                         )
                     }
                     showOrHidePlaceholder(recentCalls.isEmpty())
-                    recentsAdapter?.updateItems(it, fixedText)
+                    recentsAdapter?.updateItems(grouped, fixedText)
                 }
             }
         }
@@ -311,10 +347,12 @@ class RecentsFragment(
     private fun refreshCallLog(loadAll: Boolean = false, callback: (() -> Unit)? = null) {
         getRecentCalls(loadAll) {
             allRecentCalls = it
-            if (searchQuery.isNullOrEmpty()) {
-                activity?.runOnUiThread { gotRecents(it) }
-            } else {
-                updateSearchResult()
+            activity?.runOnUiThread {
+                if (searchQuery.isNullOrEmpty()) {
+                    gotRecents(it)
+                } else {
+                    updateSearchResult()
+                }
             }
 
             callback?.invoke()
@@ -395,15 +433,10 @@ class RecentsFragment(
 
     private fun groupCallsByDate(recentCalls: List<RecentCall>): MutableList<CallLogItem> {
         val callLog = mutableListOf<CallLogItem>()
-        var lastDayCode = ""
-        for (call in recentCalls) {
-            val currentDayCode = call.dayCode
-            if (currentDayCode != lastDayCode) {
-                callLog += CallLogItem.Date(timestamp = call.startTS, dayCode = currentDayCode)
-                lastDayCode = currentDayCode
-            }
-
-            callLog += call
+        for ((dayCode, callsForDay) in recentCalls.groupBy { it.dayCode }) {
+            val firstCall = callsForDay.firstOrNull() ?: continue
+            callLog += CallLogItem.Date(timestamp = firstCall.startTS, dayCode = dayCode)
+            callLog.addAll(callsForDay)
         }
 
         return callLog

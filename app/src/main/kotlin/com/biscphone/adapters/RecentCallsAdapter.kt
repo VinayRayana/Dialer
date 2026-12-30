@@ -211,19 +211,23 @@ class RecentCallsAdapter(
     }
 
     override fun submitList(list: List<CallLogItem>?) {
-        val hadItems = currentList.isNotEmpty()
+        val preserveScroll = currentList.isNotEmpty() && textToHighlight.isEmpty()
         val layoutManager = recyclerView.layoutManager
-        val recyclerViewState = if (hadItems) layoutManager?.onSaveInstanceState() else null
+        val recyclerViewState = if (preserveScroll) layoutManager?.onSaveInstanceState() else null
         super.submitList(list) {
-            if (hadItems && layoutManager != null && recyclerViewState != null && !recyclerView.isComputingLayout) {
+            if (preserveScroll && layoutManager != null && recyclerViewState != null && !recyclerView.isComputingLayout && !recyclerView.isAnimating) {
                 layoutManager.onRestoreInstanceState(recyclerViewState)
             }
-            for (i in 0 until recyclerView.childCount) {
-                val child = recyclerView.getChildAt(i) ?: continue
-                child.animate().cancel()
-                child.alpha = 1f
-                child.translationX = 0f
-            }
+            resetVisibleItemTransforms()
+        }
+    }
+
+    private fun resetVisibleItemTransforms() {
+        for (i in 0 until recyclerView.childCount) {
+            val child = recyclerView.getChildAt(i) ?: continue
+            child.animate().cancel()
+            child.alpha = 1f
+            child.translationX = 0f
         }
     }
 
@@ -358,13 +362,14 @@ class RecentCallsAdapter(
         }
     }
 
-    @SuppressLint("NotifyDataSetChanged")
     fun updateItems(newItems: List<CallLogItem>, highlightText: String = "") {
-        if (textToHighlight != highlightText) {
-            textToHighlight = highlightText
-            submitList(newItems) {
-                recyclerView.post {
-                    notifyDataSetChanged()
+        val highlightChanged = textToHighlight != highlightText
+        textToHighlight = highlightText
+        if (highlightChanged) {
+            super.submitList(newItems) {
+                resetVisibleItemTransforms()
+                if (itemCount > 0 && !recyclerView.isComputingLayout) {
+                    notifyItemRangeChanged(0, itemCount, PAYLOAD_HIGHLIGHT)
                 }
             }
             finishActMode()
@@ -687,6 +692,7 @@ class RecentCallsAdapter(
     companion object {
         private const val VIEW_TYPE_DATE = 0
         private const val VIEW_TYPE_CALL = 1
+        private const val PAYLOAD_HIGHLIGHT = "payload_highlight"
     }
 }
 
@@ -696,7 +702,7 @@ class RecentCallsDiffCallback : DiffUtil.ItemCallback<CallLogItem>() {
 
     override fun areContentsTheSame(oldItem: CallLogItem, newItem: CallLogItem): Boolean {
         return when {
-            oldItem is CallLogItem.Date && newItem is CallLogItem.Date -> oldItem.timestamp == newItem.timestamp && oldItem.dayCode == newItem.dayCode
+            oldItem is CallLogItem.Date && newItem is CallLogItem.Date -> oldItem.dayCode == newItem.dayCode
             oldItem is RecentCall && newItem is RecentCall -> {
                 oldItem.phoneNumber == newItem.phoneNumber &&
                         oldItem.name == newItem.name &&
