@@ -480,13 +480,23 @@ class MainActivity : SimpleActivity() {
                 styleTabItem(it.customView, false, getDeselectedTabDrawableIds()[it.position], animate = true)
             },
             tabSelectedAction = {
-                getCurrentFragment()?.onSearchQueryChanged(binding.mainMenu.getCurrentQuery())
-                binding.viewPager.setCurrentItem(it.position, true)
-                styleTabItem(it.customView, true, getSelectedTabDrawableIds()[it.position], animate = true)
+                val targetPosition = it.position
+                val wasAlreadySelected = binding.viewPager.currentItem == targetPosition
+                binding.viewPager.setCurrentItem(targetPosition, true)
+                styleTabItem(it.customView, true, getSelectedTabDrawableIds()[targetPosition], animate = true)
+
+                if (!wasAlreadySelected && binding.mainMenu.isSearchOpen) {
+                    val query = binding.mainMenu.getCurrentQuery()
+                    if (query.isNotEmpty()) {
+                        getAllFragments().getOrNull(targetPosition)?.onSearchQueryChanged(query)
+                    }
+                }
 
                 val lastPosition = binding.mainTabsHolder.tabCount - 1
-                if (it.position == lastPosition && config.showTabs and TAB_CALL_HISTORY > 0) {
-                    clearMissedCalls()
+                if (targetPosition == lastPosition && config.showTabs and TAB_CALL_HISTORY > 0) {
+                    ensureBackgroundThread {
+                        clearMissedCalls()
+                    }
                 }
             }
         )
