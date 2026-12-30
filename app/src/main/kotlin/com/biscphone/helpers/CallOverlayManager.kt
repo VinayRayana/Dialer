@@ -9,6 +9,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.telecom.Call
 import android.telecom.CallAudioState
+import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -37,12 +38,14 @@ class CallOverlayManager(private val context: Context) : CallManagerListener {
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val callContactAvatarHelper = CallContactAvatarHelper(context)
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val themedContext: Context by lazy { ContextThemeWrapper(context, R.style.AppTheme) }
 
     private var incomingBinding: LayoutCallOverlayBinding? = null
     private var islandBinding: LayoutCallIslandBinding? = null
     private var currentLayoutParams: WindowManager.LayoutParams? = null
     private var isIslandExpanded = false
     private var islandOffsetX = 0
+    private var islandOffsetY = -1
     private var isListenerRegistered = false
 
     private val autoCollapseRunnable = Runnable {
@@ -94,22 +97,40 @@ class CallOverlayManager(private val context: Context) : CallManagerListener {
         isListenerRegistered = true
     }
 
+    private fun getDefaultIslandTopY(): Int {
+        if (islandOffsetY >= 0) return islandOffsetY
+        val resId = context.resources.getIdentifier("status_bar_height", "dimen", "android")
+        val statusBarHeight = if (resId > 0) context.resources.getDimensionPixelSize(resId) else 0
+        val density = context.resources.displayMetrics.density
+        // Sit neatly right below the punch-hole / status bar edge on ColorOS 17
+        islandOffsetY = if (statusBarHeight > 0) {
+            statusBarHeight + (4 * density).toInt()
+        } else {
+            (36 * density).toInt()
+        }
+        return islandOffsetY
+    }
+
     fun showOverlay() {
         mainHandler.post {
-            if (!Settings.canDrawOverlays(context)) return@post
-            if (CallActivity.isActivityVisible) return@post
+            try {
+                if (!Settings.canDrawOverlays(context)) return@post
+                if (CallActivity.isActivityVisible) return@post
 
-            val call = CallManager.getPrimaryCall() ?: return@post
-            val state = CallManager.getState()
-            if (state == Call.STATE_DISCONNECTED || state == Call.STATE_DISCONNECTING) {
-                hideOverlay()
-                return@post
-            }
+                val call = CallManager.getPrimaryCall() ?: return@post
+                val state = CallManager.getState()
+                if (state == Call.STATE_DISCONNECTED || state == Call.STATE_DISCONNECTING) {
+                    hideOverlay()
+                    return@post
+                }
 
-            if (state == Call.STATE_RINGING) {
-                showIncomingBanner(call)
-            } else {
-                showDynamicIsland(call, state)
+                if (state == Call.STATE_RINGING) {
+                    showIncomingBanner(call)
+                } else {
+                    showDynamicIsland(call, state)
+                }
+            } catch (_: Throwable) {
+                // Never allow an overlay error to crash CallService and drop call ownership
             }
         }
     }
@@ -123,8 +144,12 @@ class CallOverlayManager(private val context: Context) : CallManagerListener {
             return
         }
 
-        val inflater = LayoutInflater.from(context)
-        val binding = LayoutCallOverlayBinding.inflate(inflater)
+        val binding = try {
+            val inflater = LayoutInflater.from(themedContext)
+            LayoutCallOverlayBinding.inflate(inflater)
+        } catch (_: Throwable) {
+            return
+        }
         incomingBinding = binding
 
         val layoutParams = createBaseLayoutParams(
@@ -153,7 +178,10 @@ class CallOverlayManager(private val context: Context) : CallManagerListener {
         }
 
         binding.overlayCard.setOnClickListener {
-            context.startActivity(CallActivity.getStartIntent(context))
+            try {
+                context.startActivity(CallActivity.getStartIntent(context))
+            } catch (_: Throwable) {
+            }
             hideOverlay()
         }
 
@@ -161,7 +189,7 @@ class CallOverlayManager(private val context: Context) : CallManagerListener {
 
         try {
             windowManager.addView(binding.root, layoutParams)
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             incomingBinding = null
         }
     }
@@ -176,12 +204,16 @@ class CallOverlayManager(private val context: Context) : CallManagerListener {
             return
         }
 
-        val inflater = LayoutInflater.from(context)
-        val binding = LayoutCallIslandBinding.inflate(inflater)
+        val binding = try {
+            val inflater = LayoutInflater.from(themedContext)
+            LayoutCallIslandBinding.inflate(inflater)
+        } catch (_: Throwable) {
+            return
+        }
         islandBinding = binding
         isIslandExpanded = false
 
-        val topMarginPx = (8 * context.resources.displayMetrics.density).toInt()
+        val topMarginPx = getDefaultIslandTopY()
         val layoutParams = createBaseLayoutParams(
             width = WindowManager.LayoutParams.WRAP_CONTENT,
             topMarginPx = topMarginPx,
@@ -191,9 +223,11 @@ class CallOverlayManager(private val context: Context) : CallManagerListener {
         }
         currentLayoutParams = layoutParams
 
-        // Tap collapsed pill to expand; drag horizontally to reposition around camera/game HUD
+        // Tap collapsed pill to expand; drag to reposition cleanly around camera cutout or game HUD
         var downRawX = 0f
+        var downRawY = 0f
         var startOffsetX = 0
+        var startOffsetY = 0
         var dragged = false
         val dragSlopPx = (10 * context.resources.displayMetrics.density)
 
@@ -201,24 +235,31 @@ class CallOverlayManager(private val context: Context) : CallManagerListener {
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     downRawX = event.rawX
+                    downRawY = event.rawY
                     startOffsetX = islandOffsetX
+                    startOffsetY = getDefaultIslandTopY()
                     dragged = false
                     true
                 }
 
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.rawX - downRawX
-                    if (abs(dx) > dragSlopPx) {
+                    val dy = event.rawY - downRawY
+                    if (abs(dx) > dragSlopPx || abs(dy) > dragSlopPx) {
                         dragged = true
                     }
                     if (dragged) {
-                        val maxShift = (context.resources.displayMetrics.widthPixels * 0.30f).toInt()
-                        islandOffsetX = (startOffsetX + dx.toInt()).coerceIn(-maxShift, maxShift)
+                        val metrics = context.resources.displayMetrics
+                        val maxShiftX = (metrics.widthPixels * 0.34f).toInt()
+                        val maxShiftY = (metrics.heightPixels * 0.45f).toInt()
+                        islandOffsetX = (startOffsetX + dx.toInt()).coerceIn(-maxShiftX, maxShiftX)
+                        islandOffsetY = (startOffsetY + dy.toInt()).coerceIn(0, maxShiftY)
                         currentLayoutParams?.let { lp ->
                             lp.x = islandOffsetX
+                            lp.y = islandOffsetY
                             try {
                                 windowManager.updateViewLayout(binding.root, lp)
-                            } catch (_: Exception) {
+                            } catch (_: Throwable) {
                             }
                         }
                     }
@@ -236,7 +277,7 @@ class CallOverlayManager(private val context: Context) : CallManagerListener {
             }
         }
 
-        // Collapse automatically when user taps outside while expanded (never blocking the underlying app/game)
+        // Collapse automatically when user taps outside while expanded
         binding.islandRoot.setOnTouchListener { _, event ->
             if (isIslandExpanded && event.action == MotionEvent.ACTION_OUTSIDE) {
                 setIslandExpanded(false)
@@ -245,12 +286,18 @@ class CallOverlayManager(private val context: Context) : CallManagerListener {
         }
 
         binding.islandExpandedHeader.setOnClickListener {
-            context.startActivity(CallActivity.getStartIntent(context))
+            try {
+                context.startActivity(CallActivity.getStartIntent(context))
+            } catch (_: Throwable) {
+            }
             hideOverlay()
         }
 
         binding.islandOpenFullscreen.setOnClickListener {
-            context.startActivity(CallActivity.getStartIntent(context))
+            try {
+                context.startActivity(CallActivity.getStartIntent(context))
+            } catch (_: Throwable) {
+            }
             hideOverlay()
         }
 
@@ -303,7 +350,7 @@ class CallOverlayManager(private val context: Context) : CallManagerListener {
             mainHandler.post(timerRunnable)
             mainHandler.removeCallbacks(pulseRunnable)
             mainHandler.postDelayed(pulseRunnable, 400L)
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             islandBinding = null
         }
     }
@@ -323,9 +370,10 @@ class CallOverlayManager(private val context: Context) : CallManagerListener {
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
             }
             lp.x = if (expanded) 0 else islandOffsetX
+            lp.y = getDefaultIslandTopY()
             try {
                 windowManager.updateViewLayout(binding.root, lp)
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
             }
         }
 
@@ -392,35 +440,41 @@ class CallOverlayManager(private val context: Context) : CallManagerListener {
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             y = topMarginPx
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
         }
     }
 
     fun updateOverlay() {
         mainHandler.post {
-            if (CallActivity.isActivityVisible) {
-                hideOverlay()
-                return@post
-            }
-
-            val call = CallManager.getPrimaryCall()
-            val state = CallManager.getState()
-            if (call == null || state == Call.STATE_DISCONNECTED || state == Call.STATE_DISCONNECTING) {
-                hideOverlay()
-                return@post
-            }
-
-            if (state == Call.STATE_RINGING) {
-                if (incomingBinding != null) {
-                    bindIncomingData(incomingBinding!!, call)
-                } else if (islandBinding != null) {
-                    showIncomingBanner(call)
+            try {
+                if (CallActivity.isActivityVisible) {
+                    hideOverlay()
+                    return@post
                 }
-            } else {
-                if (islandBinding != null) {
-                    bindIslandData(islandBinding!!, call, state)
-                } else if (incomingBinding != null) {
-                    showDynamicIsland(call, state)
+
+                val call = CallManager.getPrimaryCall()
+                val state = CallManager.getState()
+                if (call == null || state == Call.STATE_DISCONNECTED || state == Call.STATE_DISCONNECTING) {
+                    hideOverlay()
+                    return@post
                 }
+
+                if (state == Call.STATE_RINGING) {
+                    if (incomingBinding != null) {
+                        bindIncomingData(incomingBinding!!, call)
+                    } else if (islandBinding != null) {
+                        showIncomingBanner(call)
+                    }
+                } else {
+                    if (islandBinding != null) {
+                        bindIslandData(islandBinding!!, call, state)
+                    } else if (incomingBinding != null) {
+                        showDynamicIsland(call, state)
+                    }
+                }
+            } catch (_: Throwable) {
             }
         }
     }
@@ -535,7 +589,7 @@ class CallOverlayManager(private val context: Context) : CallManagerListener {
         val binding = incomingBinding ?: return
         try {
             windowManager.removeView(binding.root)
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
         } finally {
             incomingBinding = null
         }
@@ -549,7 +603,7 @@ class CallOverlayManager(private val context: Context) : CallManagerListener {
         val binding = islandBinding ?: return
         try {
             windowManager.removeView(binding.root)
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
         } finally {
             islandBinding = null
         }
@@ -577,7 +631,11 @@ class CallOverlayManager(private val context: Context) : CallManagerListener {
     override fun onStateChanged() {
         val state = CallManager.getState()
         if (state == Call.STATE_DISCONNECTED || state == Call.STATE_DISCONNECTING) {
-            hideOverlay()
+            if (CallManager.getPhoneState() == NoCall) {
+                hideOverlay()
+            } else {
+                updateOverlay()
+            }
         } else if (incomingBinding != null || islandBinding != null) {
             updateOverlay()
         }
@@ -592,7 +650,9 @@ class CallOverlayManager(private val context: Context) : CallManagerListener {
     override fun onPrimaryCallChanged(call: Call) {
         val state = CallManager.getState()
         if (state == Call.STATE_DISCONNECTED || state == Call.STATE_DISCONNECTING) {
-            hideOverlay()
+            if (CallManager.getPhoneState() == NoCall) {
+                hideOverlay()
+            }
         } else if (incomingBinding != null || islandBinding != null) {
             updateOverlay()
         }

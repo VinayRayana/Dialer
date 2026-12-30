@@ -12,8 +12,11 @@ class CallActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             ACCEPT_CALL -> {
-                context.startActivity(CallActivity.getStartIntent(context))
                 CallManager.accept()
+                try {
+                    context.startActivity(CallActivity.getStartIntent(context))
+                } catch (_: Throwable) {
+                }
             }
 
             DECLINE_CALL -> CallManager.reject()

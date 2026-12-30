@@ -85,8 +85,6 @@ class RecentCallsAdapter(
     private var missedCallColor = resources.getColor(R.color.color_missed_call)
     private var secondaryTextColor = textColor.adjustAlpha(0.6f)
     private var textToHighlight = ""
-    private var lastBoundPosition = -1
-    private val scrollGlideInterpolator = android.view.animation.PathInterpolator(0.22f, 1f, 0.36f, 1f)
     private var durationPadding = resources.getDimension(R.dimen.normal_margin).toInt()
     private var phoneNumberUtilInstance: PhoneNumberUtil = PhoneNumberUtil.getInstance()
     private var phoneNumberOfflineGeocoderInstance: PhoneNumberOfflineGeocoder = PhoneNumberOfflineGeocoder.getInstance()
@@ -195,18 +193,6 @@ class RecentCallsAdapter(
             is RecentCallViewHolder -> holder.bind(callRecord as RecentCall)
         }
 
-        if (recyclerView.scrollState != androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_IDLE && position != lastBoundPosition) {
-            val offsetY = if (position > lastBoundPosition) 18f else -18f
-            holder.itemView.translationY = offsetY
-            holder.itemView.animate()
-                .translationY(0f)
-                .setDuration(180L)
-                .setInterpolator(scrollGlideInterpolator)
-                .start()
-        } else {
-            holder.itemView.translationY = 0f
-        }
-        lastBoundPosition = position
         bindViewHolder(holder)
     }
 
@@ -224,10 +210,11 @@ class RecentCallsAdapter(
     }
 
     override fun submitList(list: List<CallLogItem>?) {
+        val hadItems = currentList.isNotEmpty()
         val layoutManager = recyclerView.layoutManager
-        val recyclerViewState = layoutManager?.onSaveInstanceState()
+        val recyclerViewState = if (hadItems) layoutManager?.onSaveInstanceState() else null
         super.submitList(list) {
-            if (layoutManager != null && recyclerViewState != null) {
+            if (hadItems && layoutManager != null && recyclerViewState != null && !recyclerView.isComputingLayout) {
                 layoutManager.onRestoreInstanceState(recyclerViewState)
             }
             for (i in 0 until recyclerView.childCount) {

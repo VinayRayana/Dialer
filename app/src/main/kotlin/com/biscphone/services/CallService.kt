@@ -20,25 +20,38 @@ import com.biscphone.models.Events
 import org.greenrobot.eventbus.EventBus
 
 class CallService : InCallService() {
-    private val callNotificationManager by lazy { CallNotificationManager(this) }
-    private val callOverlayManager by lazy { CallOverlayManager(this) }
+    private lateinit var callNotificationManager: CallNotificationManager
+    private lateinit var callOverlayManager: CallOverlayManager
+
+    override fun onCreate() {
+        super.onCreate()
+        callNotificationManager = CallNotificationManager(this)
+        callOverlayManager = CallOverlayManager(this)
+    }
 
     private val callListener = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) {
             super.onStateChanged(call, state)
             if (state == Call.STATE_DISCONNECTED || state == Call.STATE_DISCONNECTING) {
-                callNotificationManager.cancelNotification()
-                callOverlayManager.hideOverlay()
+                if (!CallManager.hasOtherLiveCalls(excluding = call)) {
+                    callNotificationManager.cancelNotification()
+                    callOverlayManager.hideOverlay()
+                } else {
+                    callNotificationManager.setupNotification(lowPriority = true)
+                    callOverlayManager.updateOverlay()
+                }
             } else {
                 val isDeviceLocked = !powerManager.isInteractive || keyguardManager.isDeviceLocked
-                val showOverlay = state == Call.STATE_RINGING &&
+                val showIncomingOverlay = state == Call.STATE_RINGING &&
                     Settings.canDrawOverlays(this@CallService) &&
                     !CallActivity.isActivityVisible &&
                     !isDeviceLocked &&
                     !config.alwaysShowFullscreen
-                callNotificationManager.setupNotification(lowPriority = showOverlay || state != Call.STATE_RINGING)
-                if (showOverlay) {
+                callNotificationManager.setupNotification(lowPriority = showIncomingOverlay || state != Call.STATE_RINGING)
+                if (showIncomingOverlay) {
                     callOverlayManager.showOverlay()
+                } else if (!CallActivity.isActivityVisible && Settings.canDrawOverlays(this@CallService)) {
+                    callOverlayManager.updateOverlay()
                 }
             }
         }
@@ -60,7 +73,7 @@ class CallService : InCallService() {
             callNotificationManager.setupNotification(lowPriority = true)
             try {
                 startActivity(CallActivity.getStartIntent(this))
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
                 callNotificationManager.setupNotification(lowPriority = false)
             }
         } else if (CallActivity.isActivityVisible) {
@@ -70,11 +83,9 @@ class CallService : InCallService() {
         } else if (hasOverlayPermission && !isDeviceLocked && !config.alwaysShowFullscreen) {
             // Incoming call while unlocked: show the floating glassmorphic overlay heads-up window
             callOverlayManager.showOverlay()
-            // Set silent/low priority for system notification so it doesn't collide
             callNotificationManager.setupNotification(lowPriority = true)
         } else {
-            // Incoming (locked): high priority (FSI)
-            // Incoming (unlocked): if user opted in, low priority -> manual activity start, otherwise high priority (FSI)
+            // Incoming (locked or fullscreen preference): high priority (FSI) or direct activity launch
             val lowPriority = !isDeviceLocked && config.alwaysShowFullscreen
 
             callNotificationManager.setupNotification(lowPriority)
@@ -85,7 +96,7 @@ class CallService : InCallService() {
             ) {
                 try {
                     startActivity(CallActivity.getStartIntent(this))
-                } catch (_: Exception) {
+                } catch (_: Throwable) {
                     callNotificationManager.setupNotification()
                 }
             }
@@ -94,7 +105,10 @@ class CallService : InCallService() {
 
     override fun onCallRemoved(call: Call) {
         super.onCallRemoved(call)
-        call.unregisterCallback(callListener)
+        try {
+            call.unregisterCallback(callListener)
+        } catch (_: Throwable) {
+        }
         val wasPrimaryCall = call == CallManager.getPrimaryCall()
         CallManager.onCallRemoved(call)
         if (CallManager.getPhoneState() == NoCall) {
@@ -102,9 +116,13 @@ class CallService : InCallService() {
             callNotificationManager.cancelNotification()
             callOverlayManager.hideOverlay()
         } else {
-            callNotificationManager.setupNotification()
-            if (wasPrimaryCall) {
-                startActivity(CallActivity.getStartIntent(this))
+            callNotificationManager.setupNotification(lowPriority = true)
+            callOverlayManager.updateOverlay()
+            if (wasPrimaryCall && CallActivity.isActivityVisible) {
+                try {
+                    startActivity(CallActivity.getStartIntent(this))
+                } catch (_: Throwable) {
+                }
             }
         }
 

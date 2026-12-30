@@ -84,7 +84,7 @@
             android:id="@+id/island_expanded_header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_row_minimal_ripple"
             android:clickable="true"
             android:focusable="true"
             android:gravity="center_vertical"
