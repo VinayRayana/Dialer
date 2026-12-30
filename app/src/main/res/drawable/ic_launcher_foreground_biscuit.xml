@@ -4,19 +4,18 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Signal wave arcs in light toasted biscuit cream -->
+    <!-- Small bitten biscuit in warm butter-cream nestled in top-right curve -->
     <path
-        android:fillColor="#00000000"
-        android:pathData="M58,34 C65.5,34 72,40.5 72,48"
-        android:strokeWidth="3.2"
-        android:strokeColor="#F4D0A0"
-        android:strokeLineCap="round" />
+        android:fillColor="#FAE2BE"
+        android:pathData="M67.8,36.2 A8.0,8.0 0 1,0 71.8,40.2 A3.6,3.6 0 0,1 67.8,36.2 Z" />
+    <!-- Crisp biscuit docking pinholes -->
     <path
-        android:fillColor="#00000000"
-        android:pathData="M58,41.5 C61.8,41.5 64.8,44.5 64.8,48.3"
-        android:strokeWidth="3.2"
-        android:strokeColor="#FCE6C7"
-        android:strokeLineCap="round" />
+        android:fillColor="#110F0E"
+        android:pathData="M61.8,39.8a1.0,1.0 0,1 0,0 2.0a1.0,1.0 0,1 0,0 -2.0M60.8,44.65a0.95,0.95 0,1 0,0 1.9a0.95,0.95 0,1 0,0 -1.9M65.6,46.4a1.0,1.0 0,1 0,0 2.0a1.0,1.0 0,1 0,0 -2.0M68.0,42.6a0.9,0.9 0,1 0,0 1.8a0.9,0.9 0,1 0,0 -1.8" />
+    <!-- Two tiny crumbs outside the bite -->
+    <path
+        android:fillColor="#FCECD4"
+        android:pathData="M72.6,35.6a1.0,1.0 0,1 0,0 2.0a1.0,1.0 0,1 0,0 -2.0M74.4,38.1a0.7,0.7 0,1 0,0 1.4a0.7,0.7 0,1 0,0 -1.4" />
     <!-- Sleek rounded handset in Toasted Biscuit caramel -->
     <path
         android:fillColor="#E5B372"
