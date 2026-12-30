@@ -289,27 +289,27 @@ class MainActivity : SimpleActivity() {
     private fun styleTabItem(view: android.view.View?, isActive: Boolean, drawableId: Int, animate: Boolean = false) {
         updateBottomTabItemColors(view, isActive, drawableId)
         val holder = view?.findViewById<android.view.View>(R.id.tab_item_holder)
-        holder?.setBackgroundResource(if (isActive) R.drawable.bg_tab_active_pill else 0)
+        holder?.background = null
         if (animate && holder != null) {
             holder.animate().cancel()
             holder.animate()
-                .alpha(if (isActive) 1f else 0.58f)
-                .setDuration(150L)
+                .alpha(if (isActive) 1f else 0.56f)
+                .setDuration(180L)
                 .start()
             if (isActive) {
                 val icon = view.findViewById<android.view.View>(R.id.tab_item_icon)
                 icon?.animate()?.cancel()
-                icon?.scaleX = 0.85f
-                icon?.scaleY = 0.85f
+                icon?.scaleX = 0.82f
+                icon?.scaleY = 0.82f
                 icon?.animate()
                     ?.scaleX(1f)
                     ?.scaleY(1f)
-                    ?.setDuration(220L)
-                    ?.setInterpolator(android.view.animation.OvershootInterpolator(2.0f))
+                    ?.setDuration(240L)
+                    ?.setInterpolator(android.view.animation.OvershootInterpolator(2.2f))
                     ?.start()
             }
         } else {
-            holder?.alpha = if (isActive) 1f else 0.58f
+            holder?.alpha = if (isActive) 1f else 0.56f
         }
     }
 
@@ -323,6 +323,29 @@ class MainActivity : SimpleActivity() {
         }
 
         binding.mainTabsHolder.setBackgroundResource(R.drawable.bg_bottom_nav_bar)
+        binding.mainTabsHolder.setSelectedTabIndicatorColor(getProperPrimaryColor().adjustAlpha(0.18f))
+    }
+
+    fun onListScrollStateChanged(isScrolling: Boolean) {
+        val dock = binding.bottomDockRow
+        dock.animate().cancel()
+        if (isScrolling) {
+            dock.animate()
+                .scaleX(0.965f)
+                .scaleY(0.965f)
+                .alpha(0.86f)
+                .setDuration(160L)
+                .setInterpolator(android.view.animation.DecelerateInterpolator())
+                .start()
+        } else {
+            dock.animate()
+                .scaleX(1f)
+                .scaleY(1f)
+                .alpha(1f)
+                .setDuration(220L)
+                .setInterpolator(android.view.animation.OvershootInterpolator(1.2f))
+                .start()
+        }
     }
 
     private fun getInactiveTabIndexes(activeIndex: Int) = (0 until binding.mainTabsHolder.tabCount).filter { it != activeIndex }
@@ -431,7 +454,7 @@ class MainActivity : SimpleActivity() {
             },
             tabSelectedAction = {
                 getCurrentFragment()?.onSearchQueryChanged(binding.mainMenu.getCurrentQuery())
-                binding.viewPager.setCurrentItem(it.position, false)
+                binding.viewPager.setCurrentItem(it.position, true)
                 styleTabItem(it.customView, true, getSelectedTabDrawableIds()[it.position], animate = true)
 
                 val lastPosition = binding.mainTabsHolder.tabCount - 1

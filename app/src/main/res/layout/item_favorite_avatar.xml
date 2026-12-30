@@ -2,7 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/favorite_item_holder"
-    android:layout_width="76dp"
+    android:layout_width="68dp"
     android:layout_height="wrap_content"
     android:background="@drawable/bg_row_minimal_ripple"
     android:clickable="true"
@@ -10,22 +10,22 @@
     android:gravity="center_horizontal"
     android:orientation="vertical"
     android:paddingHorizontal="4dp"
-    android:paddingVertical="8dp">
+    android:paddingVertical="6dp">
 
     <ImageView
         android:id="@+id/favorite_avatar"
-        android:layout_width="54dp"
-        android:layout_height="54dp"
+        android:layout_width="46dp"
+        android:layout_height="46dp"
         android:background="@drawable/bg_avatar_circle"
         android:contentDescription="@null"
-        android:padding="4dp"
+        android:padding="3dp"
         android:src="@drawable/ic_person_vector" />
 
     <TextView
         android:id="@+id/favorite_name"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="5dp"
         android:ellipsize="end"
         android:fontFamily="@font/space_grotesk_medium"
         android:gravity="center_horizontal"

@@ -1,10 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <gradient
-        android:angle="270"
-        android:endColor="#EB10131B"
-        android:startColor="#F0161A24"
-        android:type="linear" />
-    <corners android:radius="@dimen/bottom_bar_pill_radius" />
-</shape>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="@dimen/bottom_bar_pill_radius" />
+            <gradient
+                android:angle="270"
+                android:endColor="#12FFFFFF"
+                android:startColor="#2CFFFFFF"
+                android:type="linear" />
+        </shape>
+    </item>
+    <item
+        android:bottom="1dp"
+        android:left="1dp"
+        android:right="1dp"
+        android:top="1dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="23dp" />
+            <solid android:color="#F20A0C11" />
+        </shape>
+    </item>
+</layer-list>

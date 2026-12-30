@@ -10,7 +10,7 @@
     <dimen name="dialpad_bottom_padding">114dp</dimen>
     <dimen name="call_control_max_height">236dp</dimen>
     <dimen name="call_control_button_size">68dp</dimen>
-    <dimen name="recyclerview_fab_padding">124dp</dimen>
+    <dimen name="recyclerview_fab_padding">88dp</dimen>
 
     <dimen name="caller_name_text_size">26sp</dimen>
     <dimen name="call_status_text_size">13.5sp</dimen>
@@ -24,9 +24,9 @@
     <dimen name="search_bar_corner_radius">26dp</dimen>
     <dimen name="pill_corner_radius">20dp</dimen>
     <dimen name="pill_badge_radius">10dp</dimen>
-    <dimen name="bottom_bar_height">66dp</dimen>
-    <dimen name="bottom_bar_pill_radius">30dp</dimen>
-    <dimen name="call_row_avatar_size">46dp</dimen>
-    <dimen name="contact_row_avatar_size">46dp</dimen>
+    <dimen name="bottom_bar_height">48dp</dimen>
+    <dimen name="bottom_bar_pill_radius">24dp</dimen>
+    <dimen name="call_row_avatar_size">40dp</dimen>
+    <dimen name="contact_row_avatar_size">38dp</dimen>
     <dimen name="overlay_top_margin">36dp</dimen>
 </resources>

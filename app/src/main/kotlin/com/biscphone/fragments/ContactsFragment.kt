@@ -171,7 +171,24 @@ class ContactsFragment(context: Context, attributeSet: AttributeSet) :
 
                 favoritesHeaderAdapter = headerAdapter
                 contactsAdapter = adapter
-                binding.fragmentList.adapter = ConcatAdapter(headerAdapter, adapter)
+                binding.fragmentList.apply {
+                    setItemViewCacheSize(24)
+                    overScrollMode = android.view.View.OVER_SCROLL_ALWAYS
+                    itemAnimator = androidx.recyclerview.widget.DefaultItemAnimator().apply {
+                        addDuration = 180L
+                        removeDuration = 150L
+                        moveDuration = 180L
+                        supportsChangeAnimations = false
+                    }
+                    addOnScrollListener(object : androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
+                        override fun onScrollStateChanged(recyclerView: androidx.recyclerview.widget.RecyclerView, newState: Int) {
+                            (activity as? MainActivity)?.onListScrollStateChanged(
+                                newState != androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_IDLE
+                            )
+                        }
+                    })
+                    this.adapter = ConcatAdapter(headerAdapter, adapter)
+                }
 
                 ItemTouchHelper(
                     SwipeActionCallback(

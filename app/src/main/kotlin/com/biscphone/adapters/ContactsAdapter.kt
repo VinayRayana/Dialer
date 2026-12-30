@@ -55,6 +55,8 @@ class ContactsAdapter(
 
     private var textToHighlight = highlightText
     var fontSize: Float = activity.getTextSize()
+    private var lastBoundPosition = -1
+    private val scrollGlideInterpolator = android.view.animation.PathInterpolator(0.22f, 1f, 0.36f, 1f)
     private var touchHelper: ItemTouchHelper? = null
     private var startReorderDragListener: StartReorderDragListener? = null
     var onDragEndListener: (() -> Unit)? = null
@@ -159,6 +161,22 @@ class ContactsAdapter(
             setupView(Binding.getByItemViewType(viewType).bind(itemView), contact, holder)
         }
         bindViewHolder(holder)
+        animateRowScrollGlide(holder.itemView, position)
+    }
+
+    private fun animateRowScrollGlide(view: View, position: Int) {
+        if (recyclerView.scrollState != RecyclerView.SCROLL_STATE_IDLE && position != lastBoundPosition) {
+            val offsetY = if (position > lastBoundPosition) 18f else -18f
+            view.translationY = offsetY
+            view.animate()
+                .translationY(0f)
+                .setDuration(180L)
+                .setInterpolator(scrollGlideInterpolator)
+                .start()
+        } else {
+            view.translationY = 0f
+        }
+        lastBoundPosition = position
     }
 
     override fun getItemCount() = contacts.size
@@ -349,6 +367,7 @@ class ContactsAdapter(
 
     override fun onViewRecycled(holder: ViewHolder) {
         super.onViewRecycled(holder)
+        holder.itemView.translationY = 0f
         if (!activity.isDestroyed && !activity.isFinishing) {
             holder.itemView.findViewById<ImageView>(com.biscphone.commons.R.id.item_contact_image)?.let {
                 Glide.with(activity).clear(it)
