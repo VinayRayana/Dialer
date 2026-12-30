@@ -7,101 +7,192 @@ import android.provider.CallLog.Calls
 import android.provider.CallLog.Calls.PRESENTATION_UNAVAILABLE
 import android.provider.CallLog.Calls.PRESENTATION_UNKNOWN
 import android.telephony.PhoneNumberUtils
-import com.biscphone.commons.extensions.*
-import com.biscphone.commons.helpers.*
 import com.biscphone.R
 import com.biscphone.activities.SimpleActivity
+import com.biscphone.commons.extensions.baseConfig
+import com.biscphone.commons.extensions.getBlockedNumbers
+import com.biscphone.commons.extensions.hasPermission
+import com.biscphone.commons.extensions.isNumberBlocked
+import com.biscphone.commons.helpers.PERMISSION_READ_CALL_LOG
+import com.biscphone.commons.helpers.PERMISSION_WRITE_CALL_LOG
+import com.biscphone.commons.helpers.SMT_PRIVATE
+import com.biscphone.commons.helpers.ensureBackgroundThread
+import com.biscphone.commons.helpers.getQuestionMarks
+import com.biscphone.commons.helpers.isNougatPlus
+import com.biscphone.commons.models.BlockedNumber
 import com.biscphone.extensions.getAvailableSIMCardLabels
 import com.biscphone.models.RecentCall
 import com.biscphone.models.SIMAccount
+import java.util.concurrent.Executors
 
 class RecentsHelper(private val context: Context) {
     companion object {
-        const val QUERY_LIMIT = 100
+        const val QUERY_LIMIT = 80
+        private val recentsExecutor = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "BiscPhone-Recents").apply {
+                priority = Thread.NORM_PRIORITY + 1
+            }
+        }
     }
 
     private val contentUri = Calls.CONTENT_URI
-    private var queryLimit = QUERY_LIMIT
 
+    /**
+     * Fetches call history efficiently on a dedicated single-thread executor:
+     * - When [refreshTopOnly] is true and [previousRecents] is non-empty, only queries the newest
+     *   [queryLimit] rows (~8-15ms) and stitches them onto the already-loaded older tail, avoiding
+     *   re-scanning thousands of historical rows after every call.
+     * - When [queryLimit] == Int.MAX_VALUE and [previousRecents] is non-empty, only fetches rows
+     *   older than the oldest already-loaded row (one-time backfill).
+     */
     fun getRecentCalls(
-        previousRecents: List<RecentCall> = ArrayList(),
+        previousRecents: List<RecentCall> = emptyList(),
         queryLimit: Int = QUERY_LIMIT,
+        refreshTopOnly: Boolean = false,
         callback: (List<RecentCall>) -> Unit,
     ) {
         if (!context.hasPermission(PERMISSION_READ_CALL_LOG)) {
-            callback(ArrayList())
+            callback(emptyList())
             return
         }
 
-        ensureBackgroundThread {
+        recentsExecutor.execute {
             val contactIndex = ContactLookupCache.getPhoneContactIndex(context)
-            this.queryLimit = queryLimit
-            val recentCalls = if (previousRecents.isNotEmpty()) {
-                val previousRecentCalls = previousRecents
-                    .flatMap { it.groupedCalls ?: listOf(it) }
-                    .map { it.copy(groupedCalls = null) }
+            val simMap = buildSimAccountMap()
+            val blockedNumbers = context.getBlockedNumbers()
+            val unknownLabel = context.getString(R.string.unknown)
 
-                val newerRecents = getRecents(
-                    contactIndex = contactIndex,
-                    selection = "${Calls.DATE} > ?",
-                    selectionParams = arrayOf("${previousRecentCalls.first().startTS}")
-                )
-
-                val olderRecents = getRecents(
-                    contactIndex = contactIndex,
-                    selection = "${Calls.DATE} < ?",
-                    selectionParams = arrayOf("${previousRecentCalls.last().startTS}")
-                )
-
-                newerRecents + previousRecentCalls + olderRecents
+            val flatPrevious = if (previousRecents.isNotEmpty()) {
+                val list = ArrayList<RecentCall>(previousRecents.size * 2)
+                for (item in previousRecents) {
+                    val grouped = item.groupedCalls
+                    if (grouped != null) {
+                        for (g in grouped) {
+                            list.add(if (g.groupedCalls != null) g.copy(groupedCalls = null) else g)
+                        }
+                    } else {
+                        list.add(item)
+                    }
+                }
+                list
             } else {
-                getRecents(contactIndex)
+                emptyList()
+            }
+
+            val combined: List<RecentCall> = when {
+                flatPrevious.isEmpty() -> {
+                    getRecents(
+                        contactIndex = contactIndex,
+                        simMap = simMap,
+                        blockedNumbers = blockedNumbers,
+                        unknownLabel = unknownLabel,
+                        limit = queryLimit
+                    )
+                }
+
+                refreshTopOnly -> {
+                    // Query only the newest window (~80 rows, ~10ms) and keep older loaded rows untouched
+                    val freshTop = getRecents(
+                        contactIndex = contactIndex,
+                        simMap = simMap,
+                        blockedNumbers = blockedNumbers,
+                        unknownLabel = unknownLabel,
+                        limit = queryLimit
+                    )
+                    val cutoffTS = freshTop.lastOrNull()?.startTS
+                    val olderTail = if (cutoffTS != null && freshTop.size >= (queryLimit / 2)) {
+                        flatPrevious.filter { it.startTS < cutoffTS }
+                    } else {
+                        emptyList()
+                    }
+                    if (olderTail.isEmpty()) freshTop else freshTop + olderTail
+                }
+
+                else -> {
+                    // One-time full backfill: grab anything newer than first and anything older than last
+                    val newestTS = flatPrevious.first().startTS
+                    val oldestTS = flatPrevious.last().startTS
+                    val newer = getRecents(
+                        contactIndex = contactIndex,
+                        simMap = simMap,
+                        blockedNumbers = blockedNumbers,
+                        unknownLabel = unknownLabel,
+                        limit = QUERY_LIMIT,
+                        selection = "${Calls.DATE} > ?",
+                        selectionParams = arrayOf(newestTS.toString())
+                    )
+                    val older = getRecents(
+                        contactIndex = contactIndex,
+                        simMap = simMap,
+                        blockedNumbers = blockedNumbers,
+                        unknownLabel = unknownLabel,
+                        limit = queryLimit,
+                        selection = "${Calls.DATE} < ?",
+                        selectionParams = arrayOf(oldestTS.toString())
+                    )
+                    if (newer.isEmpty() && older.isEmpty()) flatPrevious else newer + flatPrevious + older
+                }
             }
 
             val ignoredSources = context.baseConfig.ignoredContactSources
             val filtered = if (SMT_PRIVATE in ignoredSources && contactIndex.privateNumbers.isNotEmpty()) {
-                recentCalls.filterNot { it.phoneNumber in contactIndex.privateNumbers }
+                combined.filterNot { it.phoneNumber in contactIndex.privateNumbers }
             } else {
-                recentCalls
+                combined
             }
 
-            callback(
-                filtered
-                    .sortedByDescending { it.startTS }
-                    .distinctBy { it.id }
-            )
+            val deduped = ArrayList<RecentCall>(filtered.size)
+            val seenIds = HashSet<Int>(filtered.size * 2)
+            for (call in filtered) {
+                if (seenIds.add(call.id)) {
+                    deduped.add(call)
+                }
+            }
+            deduped.sortByDescending { it.startTS }
+            callback(deduped)
         }
     }
 
     fun getGroupedRecentCalls(
-        previousRecents: List<RecentCall> = ArrayList(),
+        previousRecents: List<RecentCall> = emptyList(),
         queryLimit: Int = QUERY_LIMIT,
+        refreshTopOnly: Boolean = false,
         callback: (List<RecentCall>) -> Unit,
     ) {
-        getRecentCalls(previousRecents, queryLimit) { recentCalls ->
-            callback(
-                groupSubsequentCalls(calls = recentCalls)
-            )
+        getRecentCalls(previousRecents, queryLimit, refreshTopOnly) { recentCalls ->
+            callback(groupSubsequentCalls(calls = recentCalls))
         }
     }
 
+    private fun buildSimAccountMap(): HashMap<String, SIMAccount> {
+        val map = HashMap<String, SIMAccount>(4)
+        try {
+            context.getAvailableSIMCardLabels().forEach {
+                map[it.handle.id] = it
+            }
+        } catch (_: Exception) {
+        }
+        return map
+    }
+
     private fun shouldGroupCalls(callA: RecentCall, callB: RecentCall): Boolean {
-        val differentSim = callA.simID != callB.simID
-        val differentDay = callA.dayCode != callB.dayCode
+        if (callA.simID != callB.simID || callA.dayCode != callB.dayCode) return false
         val namesAreBothRealAndDifferent =
             callA.name != callB.name &&
-                    callA.name != callA.phoneNumber &&
-                    callB.name != callB.phoneNumber
+                callA.name != callA.phoneNumber &&
+                callB.name != callB.phoneNumber
+        if (namesAreBothRealAndDifferent) return false
 
-        if (differentSim || differentDay || namesAreBothRealAndDifferent) return false
+        // Fast-path exact string equality before expensive PhoneNumberUtils.compare
+        if (callA.phoneNumber == callB.phoneNumber) return true
 
         @Suppress("DEPRECATION")
         return PhoneNumberUtils.compare(callA.phoneNumber, callB.phoneNumber)
     }
 
     private fun groupSubsequentCalls(calls: List<RecentCall>): List<RecentCall> {
-        val result = mutableListOf<RecentCall>()
-        if (calls.isEmpty()) return result
+        if (calls.isEmpty()) return emptyList()
+        val result = ArrayList<RecentCall>(calls.size)
 
         var currentCall = calls[0]
         for (i in 1 until calls.size) {
@@ -110,10 +201,9 @@ class RecentsHelper(private val context: Context) {
                 if (currentCall.groupedCalls.isNullOrEmpty()) {
                     currentCall = currentCall.copy(groupedCalls = mutableListOf(currentCall))
                 }
-
                 currentCall.groupedCalls?.add(nextCall)
             } else {
-                result += currentCall
+                result.add(currentCall)
                 currentCall = nextCall
             }
         }
@@ -125,10 +215,15 @@ class RecentsHelper(private val context: Context) {
     @SuppressLint("NewApi")
     private fun getRecents(
         contactIndex: PhoneContactIndex,
+        simMap: HashMap<String, SIMAccount>,
+        blockedNumbers: ArrayList<BlockedNumber>,
+        unknownLabel: String,
+        limit: Int,
         selection: String? = null,
         selectionParams: Array<String>? = null,
     ): List<RecentCall> {
-        val recentCalls = mutableListOf<RecentCall>()
+        val initialCap = limit.coerceAtMost(256)
+        val recentCalls = ArrayList<RecentCall>(initialCap)
         var previousStartTS = 0L
 
         val projection = arrayOf(
@@ -143,76 +238,76 @@ class RecentsHelper(private val context: Context) {
             Calls.NUMBER_PRESENTATION
         )
 
-        val accountIdToSimAccountMap = HashMap<String, SIMAccount>()
-        context.getAvailableSIMCardLabels().forEach {
-            accountIdToSimAccountMap[it.handle.id] = it
-        }
-
-        val cursor = if (isNougatPlus()) {
-            // https://issuetracker.google.com/issues/175198972?pli=1#comment6
-            val limitedUri = contentUri.buildUpon()
-                .appendQueryParameter(Calls.LIMIT_PARAM_KEY, queryLimit.toString())
-                .build()
-            val sortOrder = "${Calls.DATE} DESC"
-            context.contentResolver.query(limitedUri, projection, selection, selectionParams, sortOrder)
-        } else {
-            val sortOrder = "${Calls.DATE} DESC LIMIT $queryLimit"
-            context.contentResolver.query(contentUri, projection, selection, selectionParams, sortOrder)
-        }
-
-        cursor?.use {
-            if (!cursor.moveToFirst()) {
-                return@use
+        val cursor = try {
+            if (isNougatPlus()) {
+                val limitedUri = contentUri.buildUpon()
+                    .appendQueryParameter(Calls.LIMIT_PARAM_KEY, limit.toString())
+                    .build()
+                context.contentResolver.query(limitedUri, projection, selection, selectionParams, "${Calls.DATE} DESC")
+            } else {
+                context.contentResolver.query(contentUri, projection, selection, selectionParams, "${Calls.DATE} DESC LIMIT $limit")
             }
+        } catch (_: Exception) {
+            null
+        }
+
+        cursor?.use { c ->
+            if (!c.moveToFirst()) return@use
+
+            // Cache column indices once outside the cursor loop
+            val idIdx = c.getColumnIndex(Calls._ID)
+            val numberIdx = c.getColumnIndex(Calls.NUMBER)
+            val nameIdx = c.getColumnIndex(Calls.CACHED_NAME)
+            val photoIdx = c.getColumnIndex(Calls.CACHED_PHOTO_URI)
+            val dateIdx = c.getColumnIndex(Calls.DATE)
+            val durationIdx = c.getColumnIndex(Calls.DURATION)
+            val typeIdx = c.getColumnIndex(Calls.TYPE)
+            val accountIdIdx = c.getColumnIndex(Calls.PHONE_ACCOUNT_ID)
+            val presIdx = c.getColumnIndex(Calls.NUMBER_PRESENTATION)
 
             do {
-                val id = cursor.getIntValue(Calls._ID)
-                var isUnknownNumber = false
-                val number = cursor.getStringValueOrNull(Calls.NUMBER)
-                val presentation = cursor.getIntValueOrNull(Calls.NUMBER_PRESENTATION) ?: Calls.PRESENTATION_ALLOWED
-                val presentationBlocked = presentation == PRESENTATION_UNKNOWN
-                        || presentation == PRESENTATION_UNAVAILABLE
-                        || presentation == Calls.PRESENTATION_RESTRICTED
-                if (presentationBlocked || number.isNullOrBlank() || number == "-1") {
-                    isUnknownNumber = true
-                }
+                val startTS = if (dateIdx >= 0) c.getLong(dateIdx) else 0L
+                if (previousStartTS == startTS) continue
+                previousStartTS = startTS
 
-                // O(1) indexed contact lookup
+                val id = if (idIdx >= 0) c.getInt(idIdx) else 0
+                val number = if (numberIdx >= 0 && !c.isNull(numberIdx)) c.getString(numberIdx) else null
+                val presentation = if (presIdx >= 0 && !c.isNull(presIdx)) c.getInt(presIdx) else Calls.PRESENTATION_ALLOWED
+                val presentationBlocked = presentation == PRESENTATION_UNKNOWN ||
+                    presentation == PRESENTATION_UNAVAILABLE ||
+                    presentation == Calls.PRESENTATION_RESTRICTED
+                val isUnknownNumber = presentationBlocked || number.isNullOrBlank() || number == "-1"
+
                 val indexedContact = if (!isUnknownNumber) contactIndex.find(number) else null
 
-                var name = cursor.getStringValueOrNull(Calls.CACHED_NAME)
+                var name = if (nameIdx >= 0 && !c.isNull(nameIdx)) c.getString(nameIdx) else null
                 if (name.isNullOrEmpty() || name == "-1") {
                     name = indexedContact?.name?.takeIf { it.isNotBlank() } ?: number.orEmpty()
                 } else if (name == number && indexedContact != null && indexedContact.name.isNotBlank()) {
                     name = indexedContact.name
                 }
-
                 if (name.isEmpty() || name == "-1") {
-                    name = context.getString(R.string.unknown)
+                    name = unknownLabel
                 }
 
-                var photoUri = cursor.getStringValue(Calls.CACHED_PHOTO_URI) ?: ""
+                var photoUri = if (photoIdx >= 0 && !c.isNull(photoIdx)) c.getString(photoIdx).orEmpty() else ""
                 if (photoUri.isEmpty() && indexedContact != null) {
                     photoUri = indexedContact.photoUri
                 }
 
-                val startTS = cursor.getLongValue(Calls.DATE)
-                if (previousStartTS == startTS) {
-                    continue
-                } else {
-                    previousStartTS = startTS
-                }
+                val duration = if (durationIdx >= 0) c.getInt(durationIdx) else 0
+                val type = if (typeIdx >= 0) c.getInt(typeIdx) else 0
+                val accountId = if (accountIdIdx >= 0 && !c.isNull(accountIdIdx)) c.getString(accountIdIdx) else null
+                val simAccount = if (accountId != null) simMap[accountId] else null
 
-                val duration = cursor.getIntValue(Calls.DURATION)
-                val type = cursor.getIntValue(Calls.TYPE)
-                val accountId = cursor.getStringValue(Calls.PHONE_ACCOUNT_ID)
-                val simAccount = accountIdToSimAccountMap[accountId]
-                var specificNumber = ""
-                var specificType = ""
-
+                val specificNumber: String
+                val specificType: String
                 if (indexedContact != null && indexedContact.hasMultipleNumbers) {
                     specificNumber = indexedContact.number
                     specificType = indexedContact.numberLabel
+                } else {
+                    specificNumber = ""
+                    specificType = ""
                 }
 
                 recentCalls.add(
@@ -231,16 +326,14 @@ class RecentsHelper(private val context: Context) {
                         isUnknownNumber = isUnknownNumber
                     )
                 )
-            } while (cursor.moveToNext() && recentCalls.size < queryLimit)
+            } while (c.moveToNext() && recentCalls.size < limit)
         }
 
-        val blockedNumbers = context.getBlockedNumbers()
         if (blockedNumbers.isEmpty()) {
             return recentCalls
         }
 
-        return recentCalls
-            .filter { !context.isNumberBlocked(it.phoneNumber, blockedNumbers) }
+        return recentCalls.filter { !context.isNumberBlocked(it.phoneNumber, blockedNumbers) }
     }
 
     fun removeRecentCalls(ids: List<Int>, callback: () -> Unit) {

@@ -90,6 +90,14 @@ class RecentCallsAdapter(
     private var phoneNumberUtilInstance: PhoneNumberUtil = PhoneNumberUtil.getInstance()
     private var phoneNumberOfflineGeocoderInstance: PhoneNumberOfflineGeocoder = PhoneNumberOfflineGeocoder.getInstance()
     private val cachedSimColors = HashMap<Pair<Int,Int>, Int>()
+    private val cachedLocations = HashMap<String, String>()
+    private val cachedDisplayDates = HashMap<String, String>()
+    private var todayDayCode: String = DateTime.now().millis.getDayCode()
+    private var yesterdayDayCode: String = DateTime.now().minusDays(1).millis.getDayCode()
+    private val defaultLocale: Locale = Locale.getDefault()
+    private val defaultCountryCode: String = defaultLocale.country
+    private val defaultDisplayCountry: String = defaultLocale.displayCountry
+    private var formatPhoneNumbersPref: Boolean = activity.config.formatPhoneNumbers
 
     init {
         initDrawables()
@@ -362,17 +370,32 @@ class RecentCallsAdapter(
         }
     }
 
-    fun updateItems(newItems: List<CallLogItem>, highlightText: String = "") {
+    fun updateItems(newItems: List<CallLogItem>, highlightText: String = "", resetScrollToTop: Boolean = false) {
+        val now = DateTime.now()
+        todayDayCode = now.millis.getDayCode()
+        yesterdayDayCode = now.minusDays(1).millis.getDayCode()
+        formatPhoneNumbersPref = activity.config.formatPhoneNumbers
+
         val highlightChanged = textToHighlight != highlightText
         textToHighlight = highlightText
         if (highlightChanged) {
             super.submitList(newItems) {
                 resetVisibleItemTransforms()
+                if (resetScrollToTop) {
+                    recyclerView.scrollToPosition(0)
+                }
                 if (itemCount > 0 && !recyclerView.isComputingLayout) {
                     notifyItemRangeChanged(0, itemCount, PAYLOAD_HIGHLIGHT)
                 }
             }
             finishActMode()
+        } else if (resetScrollToTop) {
+            super.submitList(newItems) {
+                resetVisibleItemTransforms()
+                if (itemCount > 0) {
+                    recyclerView.scrollToPosition(0)
+                }
+            }
         } else {
             submitList(newItems)
         }
@@ -501,9 +524,10 @@ class RecentCallsAdapter(
 
                 val currentFontSize = fontSize
                 itemRecentsHolder.isSelected = selectedKeys.contains(call.id)
-                val matchingContact = findContactByCall(call)
-                val name = matchingContact?.getNameToDisplay() ?: call.name
-                val formatPhoneNumbers = activity.config.formatPhoneNumbers
+                // O(1) lookup from ContactLookupCache instead of O(N) full-contact scan on UI thread
+                val cachedEntry = if (!call.isUnknownNumber) com.biscphone.helpers.ContactLookupCache.getCached(call.phoneNumber) else null
+                val name = cachedEntry?.name?.takeIf { it.isNotBlank() } ?: call.name
+                val formatPhoneNumbers = formatPhoneNumbersPref
                 var nameToShow = if (name == call.phoneNumber && formatPhoneNumbers) {
                     SpannableString(name.formatPhoneNumber())
                 } else {
@@ -571,30 +595,31 @@ class RecentCallsAdapter(
                 }
 
                 itemRecentsLocation.apply {
-                    val locale = Locale.getDefault()
-                    val defaultCountryCode = locale.country
-                    val phoneNumber = try {
-                        phoneNumberUtilInstance
-                            .parse(call.phoneNumber, defaultCountryCode)
-                    } catch (_: NumberParseException) {
-                        null
-                    }
-
-                    val location = if (phoneNumber != null) {
-                        phoneNumberOfflineGeocoderInstance
-                            .getDescriptionForNumber(phoneNumber, locale, defaultCountryCode)
+                    val hasContact = cachedEntry != null
+                    val location = if (call.isUnknownNumber || call.phoneNumber.isBlank()) {
+                        ""
                     } else {
-                        null
+                        cachedLocations.getOrPut(call.phoneNumber) {
+                            val parsed = try {
+                                phoneNumberUtilInstance.parse(call.phoneNumber, defaultCountryCode)
+                            } catch (_: NumberParseException) {
+                                null
+                            }
+                            if (parsed != null && parsed.countryCodeSource != Phonenumber.PhoneNumber.CountryCodeSource.FROM_DEFAULT_COUNTRY) {
+                                phoneNumberOfflineGeocoderInstance
+                                    .getDescriptionForNumber(parsed, defaultLocale, defaultCountryCode)
+                                    .orEmpty()
+                            } else {
+                                ""
+                            }
+                        }
                     }
 
+                    val showLocation = location.isNotEmpty() && (location != defaultDisplayCountry || !hasContact)
                     text = location
                     setTextColor(textColor)
                     setTextSize(TypedValue.COMPLEX_UNIT_PX, currentFontSize * 0.8f)
-                    beVisibleIf(
-                        phoneNumber != null
-                                && phoneNumber.countryCodeSource != Phonenumber.PhoneNumber.CountryCodeSource.FROM_DEFAULT_COUNTRY
-                                && (location != locale.displayCountry || matchingContact == null)
-                    )
+                    beVisibleIf(showLocation)
                 }
 
                 itemRecentsSimId.beVisibleIf(areMultipleSIMsAvailable && call.simID != -1)
@@ -675,15 +700,16 @@ class RecentCallsAdapter(
                 setTextColor(secondaryTextColor)
                 setTextSize(TypedValue.COMPLEX_UNIT_PX, fontSize * 0.76f)
 
-                val now = DateTime.now()
                 text = when (date.dayCode) {
-                    now.millis.getDayCode() -> activity.getString(R.string.today)
-                    now.minusDays(1).millis.getDayCode() -> activity.getString(R.string.yesterday)
-                    else -> date.timestamp.formatDateOrTime(
-                        context = activity,
-                        hideTimeOnOtherDays = true,
-                        showCurrentYear = false
-                    )
+                    todayDayCode -> activity.getString(R.string.today)
+                    yesterdayDayCode -> activity.getString(R.string.yesterday)
+                    else -> cachedDisplayDates.getOrPut(date.dayCode) {
+                        date.timestamp.formatDateOrTime(
+                            context = activity,
+                            hideTimeOnOtherDays = true,
+                            showCurrentYear = false
+                        )
+                    }
                 }
             }
         }

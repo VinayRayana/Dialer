@@ -57,6 +57,7 @@ object FastContactsLoader {
         override fun onChange(selfChange: Boolean) {
             super.onChange(selfChange)
             invalidate()
+            ContactLookupCache.invalidateOnlyLookup()
         }
     }
 

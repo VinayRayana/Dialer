@@ -53,12 +53,15 @@ class RecentsFragment(
 
     private lateinit var binding: FragmentRecentsBinding
     private var allRecentCalls = listOf<CallLogItem>()
+    private var missedRecentCalls = listOf<CallLogItem>()
+    private var hasLoadedFullHistory = false
     private var recentsAdapter: RecentCallsAdapter? = null
 
     private var searchQuery: String? = null
     private var showMissedOnly: Boolean = false
     private var filterTabsInitialized: Boolean = false
     private val searchGeneration = AtomicLong(0L)
+    private val refreshGeneration = AtomicLong(0L)
     private var recentsHelper = RecentsHelper(context)
     private val mainHandler = Handler(Looper.getMainLooper())
     private var isObserverRegistered = false
@@ -66,13 +69,13 @@ class RecentsFragment(
         updateSearchResult()
     }
     private val debouncedRefreshRunnable = Runnable {
-        refreshCallLog(loadAll = false)
+        refreshCallLog(loadAll = false, refreshTopOnly = allRecentCalls.isNotEmpty())
     }
     private val callLogObserver = object : ContentObserver(mainHandler) {
         override fun onChange(selfChange: Boolean) {
             super.onChange(selfChange)
             mainHandler.removeCallbacks(debouncedRefreshRunnable)
-            mainHandler.postDelayed(debouncedRefreshRunnable, 120L)
+            mainHandler.postDelayed(debouncedRefreshRunnable, 60L)
         }
     }
 
@@ -201,11 +204,36 @@ class RecentsFragment(
 
     private fun filterItemsForDisplay(sourceItems: List<CallLogItem>): List<CallLogItem> {
         if (!showMissedOnly) return sourceItems
+        // Fast O(1) path when filtering the pre-built main call log
+        if (sourceItems === allRecentCalls) return missedRecentCalls
         val missedCalls = filterCallsByMode(sourceItems)
         return if (missedCalls.isEmpty()) emptyList() else groupCallsByDate(missedCalls)
     }
 
+    private fun buildMissedItems(sourceItems: List<CallLogItem>): List<CallLogItem> {
+        val calls = sourceItems.filterIsInstance<RecentCall>()
+        val missedCalls = calls.mapNotNull { call ->
+            val grouped = call.groupedCalls
+            if (grouped != null) {
+                val missedInGroup = grouped.filter { it.type == CallLog.Calls.MISSED_TYPE }
+                when {
+                    missedInGroup.isEmpty() -> null
+                    missedInGroup.size == 1 -> missedInGroup.first().copy(groupedCalls = null)
+                    else -> missedInGroup.first().copy(groupedCalls = missedInGroup.toMutableList())
+                }
+            } else if (call.type == CallLog.Calls.MISSED_TYPE) {
+                call
+            } else {
+                null
+            }
+        }
+        return if (missedCalls.isEmpty()) emptyList() else groupCallsByDate(missedCalls)
+    }
+
     private fun filterCallsByMode(sourceItems: List<CallLogItem>): List<RecentCall> {
+        if (showMissedOnly && sourceItems === allRecentCalls) {
+            return missedRecentCalls.filterIsInstance<RecentCall>()
+        }
         val calls = sourceItems.filterIsInstance<RecentCall>()
         if (!showMissedOnly) return calls
         return calls.mapNotNull { call ->
@@ -229,7 +257,7 @@ class RecentsFragment(
         if (!searchQuery.isNullOrBlank()) {
             updateSearchResult()
         } else {
-            val filtered = filterItemsForDisplay(allRecentCalls)
+            val filtered = if (showMissedOnly) missedRecentCalls else allRecentCalls
             com.biscphone.helpers.BiscuitEasterEgg.applySearchPlaceholder(
                 context = context,
                 textView = binding.recentsPlaceholder,
@@ -237,7 +265,7 @@ class RecentsFragment(
                 defaultText = getEmptyPlaceholderText(),
                 defaultColor = context.getProperTextColor()
             )
-            gotRecents(filtered)
+            gotRecents(filtered, resetScrollToTop = true)
         }
     }
 
@@ -260,13 +288,29 @@ class RecentsFragment(
             child.alpha = 1f
             child.translationX = 0f
         }
+        mainHandler.removeCallbacks(debouncedRefreshRunnable)
+
         if (invalidate) {
             allRecentCalls = emptyList()
+            missedRecentCalls = emptyList()
+            hasLoadedFullHistory = false
         }
 
-        refreshCallLog(loadAll = false) {
-            binding.recentsList.runAfterAnimations {
-                refreshCallLog(loadAll = true)
+        val isTopDelta = !invalidate && allRecentCalls.isNotEmpty()
+        refreshCallLog(loadAll = false, refreshTopOnly = isTopDelta) {
+            if (!hasLoadedFullHistory) {
+                binding.recentsList.runAfterAnimations {
+                    if (!hasLoadedFullHistory) {
+                        refreshCallLog(loadAll = true, refreshTopOnly = false) {
+                            hasLoadedFullHistory = true
+                            callback?.invoke()
+                        }
+                    } else {
+                        callback?.invoke()
+                    }
+                }
+            } else {
+                callback?.invoke()
             }
         }
     }
@@ -373,7 +417,7 @@ class RecentsFragment(
         }
     }
 
-    private fun gotRecents(recents: List<CallLogItem>) {
+    private fun gotRecents(recents: List<CallLogItem>, resetScrollToTop: Boolean = false) {
         binding.progressIndicator.hide()
         if (recents.isEmpty()) {
             binding.apply {
@@ -396,6 +440,7 @@ class RecentsFragment(
                     showOverflowMenu = true,
                     itemDelete = { deleted ->
                         allRecentCalls = allRecentCalls.filter { it !in deleted }
+                        missedRecentCalls = buildMissedItems(allRecentCalls)
                     },
                     itemClick = {
                         val recentCall = it as RecentCall
@@ -449,40 +494,55 @@ class RecentsFragment(
                     )
                 ).attachToRecyclerView(binding.recentsList)
             } else {
-                recentsAdapter?.updateItems(recents)
+                recentsAdapter?.updateItems(recents, resetScrollToTop = resetScrollToTop)
             }
         }
     }
 
-    private fun refreshCallLog(loadAll: Boolean = false, callback: (() -> Unit)? = null) {
-        getRecentCalls(loadAll) {
-            allRecentCalls = it
+    private fun refreshCallLog(
+        loadAll: Boolean = false,
+        refreshTopOnly: Boolean = false,
+        callback: (() -> Unit)? = null
+    ) {
+        val gen = refreshGeneration.incrementAndGet()
+        getRecentCalls(loadAll, refreshTopOnly) { allItems ->
+            if (gen != refreshGeneration.get()) return@getRecentCalls
+            // Pre-build missed calls list on the background thread so All <-> Missed toggle is < 1ms
+            val missedItems = buildMissedItems(allItems)
+            if (gen != refreshGeneration.get()) return@getRecentCalls
+
             activity?.runOnUiThread {
+                if (gen != refreshGeneration.get()) return@runOnUiThread
+                allRecentCalls = allItems
+                missedRecentCalls = missedItems
                 binding.recentsFilterTabs.beGoneIf(!context.hasPermission(PERMISSION_READ_CALL_LOG))
                 if (searchQuery.isNullOrEmpty()) {
-                    val displayed = filterItemsForDisplay(it)
+                    val displayed = if (showMissedOnly) missedItems else allItems
                     binding.recentsPlaceholder.text = getEmptyPlaceholderText()
                     gotRecents(displayed)
                 } else {
                     updateSearchResult()
                 }
+                callback?.invoke()
             }
-
-            callback?.invoke()
         }
     }
 
-    private fun getRecentCalls(loadAll: Boolean, callback: (List<CallLogItem>) -> Unit) {
+    private fun getRecentCalls(
+        loadAll: Boolean,
+        refreshTopOnly: Boolean,
+        callback: (List<CallLogItem>) -> Unit
+    ) {
         val queryCount = if (loadAll) Int.MAX_VALUE else RecentsHelper.QUERY_LIMIT
         val existingRecentCalls = allRecentCalls.filterIsInstance<RecentCall>()
 
         with(recentsHelper) {
             if (context.config.groupSubsequentCalls) {
-                getGroupedRecentCalls(existingRecentCalls, queryCount) {
+                getGroupedRecentCalls(existingRecentCalls, queryCount, refreshTopOnly) {
                     prepareCallLog(it, callback)
                 }
             } else {
-                getRecentCalls(existingRecentCalls, queryCount) {
+                getRecentCalls(existingRecentCalls, queryCount, refreshTopOnly) {
                     prepareCallLog(it, callback)
                 }
             }

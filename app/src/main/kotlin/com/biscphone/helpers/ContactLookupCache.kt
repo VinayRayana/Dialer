@@ -49,7 +49,7 @@ class PhoneContactIndex(
 }
 
 object ContactLookupCache {
-    private const val INDEX_TTL_MS = 15_000L
+    private const val INDEX_TTL_MS = 10 * 60_000L
 
     private val quickCache = ConcurrentHashMap<String, IndexedPhoneContact>()
     @Volatile
@@ -64,12 +64,27 @@ object ContactLookupCache {
         FastContactsLoader.invalidate()
     }
 
+    fun invalidateOnlyLookup() {
+        cachedIndex = null
+        cachedIndexTimestamp = 0L
+        quickCache.clear()
+    }
+
     fun seedFromContacts(context: Context, contacts: List<Contact>) {
         if (contacts.isEmpty()) return
+        val byExact = HashMap<String, IndexedPhoneContact>(contacts.size * 2)
+        val byNormalized = HashMap<String, IndexedPhoneContact>(contacts.size * 2)
+        val bySuffix = HashMap<String, IndexedPhoneContact>(contacts.size * 2)
+        val privateNumbers = HashSet<String>()
+
         for (contact in contacts) {
             val displayName = contact.getNameToDisplay()
             val hasMultiple = contact.phoneNumbers.size > 1
+            val isPrivate = contact.source == com.biscphone.commons.helpers.SMT_PRIVATE
             for (phone in contact.phoneNumbers) {
+                if (isPrivate) {
+                    privateNumbers.add(phone.value)
+                }
                 val label = if (hasMultiple) {
                     context.getPhoneNumberTypeText(phone.type, phone.label)
                 } else {
@@ -84,9 +99,21 @@ object ContactLookupCache {
                     numberLabel = label,
                     hasMultipleNumbers = hasMultiple
                 )
+                byExact.putIfAbsent(entry.number, entry)
+                val norm = entry.normalizedNumber.normalizePhoneNumber()
+                if (norm.isNotEmpty()) {
+                    byNormalized.putIfAbsent(norm, entry)
+                    if (norm.length >= PhoneContactIndex.SUFFIX_LENGTH) {
+                        bySuffix.putIfAbsent(norm.takeLast(PhoneContactIndex.SUFFIX_LENGTH), entry)
+                    }
+                }
                 putQuickCache(entry)
             }
         }
+
+        // Build full PhoneContactIndex directly from FastContactsLoader so RecentsHelper needs 0 extra contact queries
+        cachedIndex = PhoneContactIndex(byExact, byNormalized, bySuffix, privateNumbers)
+        cachedIndexTimestamp = System.currentTimeMillis()
     }
 
     fun getCached(rawNumber: String?): IndexedPhoneContact? {
