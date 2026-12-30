@@ -9,7 +9,6 @@ import android.provider.CallLog.Calls.PRESENTATION_UNKNOWN
 import android.telephony.PhoneNumberUtils
 import com.biscphone.commons.extensions.*
 import com.biscphone.commons.helpers.*
-import com.biscphone.commons.models.contacts.Contact
 import com.biscphone.R
 import com.biscphone.activities.SimpleActivity
 import com.biscphone.extensions.getAvailableSIMCardLabels
@@ -18,7 +17,6 @@ import com.biscphone.models.SIMAccount
 
 class RecentsHelper(private val context: Context) {
     companion object {
-        private const val COMPARABLE_PHONE_NUMBER_LENGTH = 9
         const val QUERY_LIMIT = 100
     }
 
@@ -30,48 +28,48 @@ class RecentsHelper(private val context: Context) {
         queryLimit: Int = QUERY_LIMIT,
         callback: (List<RecentCall>) -> Unit,
     ) {
-        val privateCursor = context.getMyContactsCursor(favoritesOnly = false, withPhoneNumbersOnly = true)
         if (!context.hasPermission(PERMISSION_READ_CALL_LOG)) {
             callback(ArrayList())
             return
         }
 
-        ContactsHelper(context).getContacts(getAll = true, showOnlyContactsWithNumbers = true) { contacts ->
-            ensureBackgroundThread {
-                val privateContacts = MyContactsContentProvider.getContacts(context, privateCursor)
-                if (privateContacts.isNotEmpty()) {
-                    contacts.addAll(privateContacts)
-                }
+        ensureBackgroundThread {
+            val contactIndex = ContactLookupCache.getPhoneContactIndex(context)
+            this.queryLimit = queryLimit
+            val recentCalls = if (previousRecents.isNotEmpty()) {
+                val previousRecentCalls = previousRecents
+                    .flatMap { it.groupedCalls ?: listOf(it) }
+                    .map { it.copy(groupedCalls = null) }
 
-                this.queryLimit = queryLimit
-                val recentCalls = if (previousRecents.isNotEmpty()) {
-                    val previousRecentCalls = previousRecents
-                        .flatMap { it.groupedCalls ?: listOf(it) }
-                        .map { it.copy(groupedCalls = null) }
-
-                    val newerRecents = getRecents(
-                        contacts = contacts,
-                        selection = "${Calls.DATE} > ?",
-                        selectionParams = arrayOf("${previousRecentCalls.first().startTS}")
-                    )
-
-                    val olderRecents = getRecents(
-                        contacts = contacts,
-                        selection = "${Calls.DATE} < ?",
-                        selectionParams = arrayOf("${previousRecentCalls.last().startTS}")
-                    )
-
-                    newerRecents + previousRecentCalls + olderRecents
-                } else {
-                    getRecents(contacts)
-                }
-
-                callback(
-                    recentCalls
-                        .sortedByDescending { it.startTS }
-                        .distinctBy { it.id }
+                val newerRecents = getRecents(
+                    contactIndex = contactIndex,
+                    selection = "${Calls.DATE} > ?",
+                    selectionParams = arrayOf("${previousRecentCalls.first().startTS}")
                 )
+
+                val olderRecents = getRecents(
+                    contactIndex = contactIndex,
+                    selection = "${Calls.DATE} < ?",
+                    selectionParams = arrayOf("${previousRecentCalls.last().startTS}")
+                )
+
+                newerRecents + previousRecentCalls + olderRecents
+            } else {
+                getRecents(contactIndex)
             }
+
+            val ignoredSources = context.baseConfig.ignoredContactSources
+            val filtered = if (SMT_PRIVATE in ignoredSources && contactIndex.privateNumbers.isNotEmpty()) {
+                recentCalls.filterNot { it.phoneNumber in contactIndex.privateNumbers }
+            } else {
+                recentCalls
+            }
+
+            callback(
+                filtered
+                    .sortedByDescending { it.startTS }
+                    .distinctBy { it.id }
+            )
         }
     }
 
@@ -126,14 +124,12 @@ class RecentsHelper(private val context: Context) {
 
     @SuppressLint("NewApi")
     private fun getRecents(
-        contacts: List<Contact>,
+        contactIndex: PhoneContactIndex,
         selection: String? = null,
         selectionParams: Array<String>? = null,
     ): List<RecentCall> {
         val recentCalls = mutableListOf<RecentCall>()
         var previousStartTS = 0L
-        val contactsNumbersMap = HashMap<String, String>()
-        val contactPhotosMap = HashMap<String, String>()
 
         val projection = arrayOf(
             Calls._ID,
@@ -164,15 +160,6 @@ class RecentsHelper(private val context: Context) {
             context.contentResolver.query(contentUri, projection, selection, selectionParams, sortOrder)
         }
 
-        val contactsWithMultipleNumbers = contacts.filter { it.phoneNumbers.size > 1 }
-        val numbersToContactIDMap = HashMap<String, Int>()
-        contactsWithMultipleNumbers.forEach { contact ->
-            contact.phoneNumbers.forEach { phoneNumber ->
-                numbersToContactIDMap[phoneNumber.value] = contact.contactId
-                numbersToContactIDMap[phoneNumber.normalizedNumber] = contact.contactId
-            }
-        }
-
         cursor?.use {
             if (!cursor.moveToFirst()) {
                 return@use
@@ -190,32 +177,14 @@ class RecentsHelper(private val context: Context) {
                     isUnknownNumber = true
                 }
 
+                // O(1) indexed contact lookup
+                val indexedContact = if (!isUnknownNumber) contactIndex.find(number) else null
+
                 var name = cursor.getStringValueOrNull(Calls.CACHED_NAME)
                 if (name.isNullOrEmpty() || name == "-1") {
-                    name = number.orEmpty()
-                }
-
-                if (name == number && !isUnknownNumber) {
-                    if (contactsNumbersMap.containsKey(number)) {
-                        name = contactsNumbersMap[number]!!
-                    } else {
-                        val normalizedNumber = number.normalizePhoneNumber()
-                        if (normalizedNumber!!.length >= COMPARABLE_PHONE_NUMBER_LENGTH) {
-                            name = contacts.filter { it.phoneNumbers.isNotEmpty() }.firstOrNull { contact ->
-                                val curNumber = contact.phoneNumbers.first().normalizedNumber
-                                if (curNumber.length >= COMPARABLE_PHONE_NUMBER_LENGTH) {
-                                    if (curNumber.substring(curNumber.length - COMPARABLE_PHONE_NUMBER_LENGTH) == normalizedNumber.substring(
-                                            normalizedNumber.length - COMPARABLE_PHONE_NUMBER_LENGTH
-                                        )
-                                    ) {
-                                        contactsNumbersMap[number] = contact.getNameToDisplay()
-                                        return@firstOrNull true
-                                    }
-                                }
-                                false
-                            }?.name ?: number
-                        }
-                    }
+                    name = indexedContact?.name?.takeIf { it.isNotBlank() } ?: number.orEmpty()
+                } else if (name == number && indexedContact != null && indexedContact.name.isNotBlank()) {
+                    name = indexedContact.name
                 }
 
                 if (name.isEmpty() || name == "-1") {
@@ -223,16 +192,8 @@ class RecentsHelper(private val context: Context) {
                 }
 
                 var photoUri = cursor.getStringValue(Calls.CACHED_PHOTO_URI) ?: ""
-                if (photoUri.isEmpty() && !number.isNullOrEmpty()) {
-                    if (contactPhotosMap.containsKey(number)) {
-                        photoUri = contactPhotosMap[number]!!
-                    } else {
-                        val contact = contacts.firstOrNull { it.doesHavePhoneNumber(number) }
-                        if (contact != null) {
-                            photoUri = contact.photoUri
-                            contactPhotosMap[number] = contact.photoUri
-                        }
-                    }
+                if (photoUri.isEmpty() && indexedContact != null) {
+                    photoUri = indexedContact.photoUri
                 }
 
                 val startTS = cursor.getLongValue(Calls.DATE)
@@ -249,14 +210,9 @@ class RecentsHelper(private val context: Context) {
                 var specificNumber = ""
                 var specificType = ""
 
-                val contactIdWithMultipleNumbers = numbersToContactIDMap[number]
-                if (contactIdWithMultipleNumbers != null) {
-                    val specificPhoneNumber =
-                        contacts.firstOrNull { it.contactId == contactIdWithMultipleNumbers }?.phoneNumbers?.firstOrNull { it.value == number }
-                    if (specificPhoneNumber != null) {
-                        specificNumber = specificPhoneNumber.value
-                        specificType = context.getPhoneNumberTypeText(specificPhoneNumber.type, specificPhoneNumber.label)
-                    }
+                if (indexedContact != null && indexedContact.hasMultipleNumbers) {
+                    specificNumber = indexedContact.number
+                    specificType = indexedContact.numberLabel
                 }
 
                 recentCalls.add(
@@ -279,6 +235,9 @@ class RecentsHelper(private val context: Context) {
         }
 
         val blockedNumbers = context.getBlockedNumbers()
+        if (blockedNumbers.isEmpty()) {
+            return recentCalls
+        }
 
         return recentCalls
             .filter { !context.isNumberBlocked(it.phoneNumber, blockedNumbers) }

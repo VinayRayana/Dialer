@@ -94,6 +94,8 @@ class CallActivity : SimpleActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        isCallEnded = false
+        updateCallContactInfo(CallManager.getPrimaryCall())
         updateState()
     }
 
@@ -156,14 +158,17 @@ class CallActivity : SimpleActivity() {
         }
 
         callToggleMicrophone.setOnClickListener {
+            animateControlTap(it)
             toggleMicrophone()
         }
 
         callToggleSpeaker.setOnClickListener {
+            animateControlTap(it)
             changeCallAudioRoute()
         }
 
         callDialpad.setOnClickListener {
+            animateControlTap(it)
             toggleDialpadVisibility()
         }
 
@@ -172,22 +177,33 @@ class CallActivity : SimpleActivity() {
         }
 
         callToggleHold.setOnClickListener {
+            animateControlTap(it)
             toggleHold()
         }
 
         callAdd.setOnClickListener {
+            animateControlTap(it)
             Intent(applicationContext, DialpadActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NO_HISTORY)
+                putExtra(DialpadActivity.EXTRA_IS_ADD_CALL, true)
                 startActivity(this)
             }
         }
 
         callSwap.setOnClickListener {
+            animateControlTap(it)
             CallManager.swap()
         }
 
         callMerge.setOnClickListener {
+            animateControlTap(it)
             CallManager.merge()
+        }
+
+        onHoldStatusHolder.setOnClickListener {
+            if (CallManager.canSwap()) {
+                CallManager.swap()
+            }
         }
 
         callManage.setOnClickListener {
@@ -195,6 +211,7 @@ class CallActivity : SimpleActivity() {
         }
 
         callEnd.setOnClickListener {
+            animateControlTap(it)
             endCall()
         }
 
@@ -549,10 +566,38 @@ class CallActivity : SimpleActivity() {
     }
 
     private fun toggleHold() {
-        val isOnHold = CallManager.toggleHold()
+        val primary = CallManager.getPrimaryCall() ?: return
+        val currentlyOnHold = primary.getStateCompat() == Call.STATE_HOLDING
+        if (!currentlyOnHold && !CallManager.canHold(primary)) {
+            // Still attempt hold in case carrier omits capability bit, but inform if unchanged
+            CallManager.toggleHold()
+            return
+        }
+        val expectedOnHold = CallManager.toggleHold()
+        syncHoldUI(expectedOnHold)
+    }
+
+    private fun syncHoldUI(isOnHold: Boolean) {
         toggleButtonColor(binding.callToggleHold, isOnHold)
         binding.callToggleHold.contentDescription = getString(if (isOnHold) R.string.resume_call else R.string.hold_call)
         binding.holdStatusLabel.beInvisibleIf(!isOnHold)
+    }
+
+    private fun animateControlTap(view: View) {
+        view.animate().cancel()
+        view.animate()
+            .scaleX(0.90f)
+            .scaleY(0.90f)
+            .setDuration(75L)
+            .withEndAction {
+                view.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(140L)
+                    .setInterpolator(OvershootInterpolator(1.6f))
+                    .start()
+            }
+            .start()
     }
 
     private fun updateOtherPersonsInfo(avatarUri: String?) {
@@ -562,13 +607,15 @@ class CallActivity : SimpleActivity() {
 
         binding.apply {
             val (name, _, number, numberLabel) = callContact!!
-            callerNameLabel.text = name.ifEmpty { getString(R.string.unknown_caller) }
+            val resolvedName = name.ifEmpty { getString(R.string.unknown_caller) }
+            if (callerNameLabel.text.toString() != resolvedName) {
+                callerNameLabel.alpha = 0f
+                callerNameLabel.text = resolvedName
+                callerNameLabel.animate().alpha(1f).setDuration(160L).start()
+            }
             if (number.isNotEmpty() && number != name) {
-                callerNumber.text = number
-
-                if (numberLabel.isNotEmpty()) {
-                    callerNumber.text = "$number - $numberLabel"
-                }
+                callerNumber.beVisible()
+                callerNumber.text = if (numberLabel.isNotEmpty()) "$number - $numberLabel" else number
             } else {
                 callerNumber.beGone()
             }
@@ -583,6 +630,9 @@ class CallActivity : SimpleActivity() {
                     background.applyColorFilter(bgColor)
                 } else {
                     if (!isFinishing && !isDestroyed) {
+                        clearColorFilter()
+                        background = null
+                        setPadding(0)
                         Glide.with(this)
                             .load(avatarUri)
                             .apply(RequestOptions.circleCropTransform())
@@ -636,7 +686,12 @@ class CallActivity : SimpleActivity() {
         when (state) {
             Call.STATE_RINGING -> callRinging()
             Call.STATE_ACTIVE -> callStarted()
-            Call.STATE_DISCONNECTED -> endCall()
+            Call.STATE_HOLDING -> callHeld()
+            Call.STATE_DISCONNECTED -> {
+                if (!CallManager.hasOtherLiveCalls(excluding = call)) {
+                    endCall()
+                }
+            }
             Call.STATE_CONNECTING, Call.STATE_DIALING -> initOutgoingCallUI()
             Call.STATE_SELECT_PHONE_ACCOUNT -> showPhoneAccountPicker()
         }
@@ -644,6 +699,7 @@ class CallActivity : SimpleActivity() {
         val statusTextId = when (state) {
             Call.STATE_RINGING -> R.string.is_calling
             Call.STATE_CONNECTING, Call.STATE_DIALING -> R.string.dialing
+            Call.STATE_HOLDING -> R.string.call_on_hold
             else -> 0
         }
 
@@ -652,22 +708,31 @@ class CallActivity : SimpleActivity() {
                 callStatusLabel.text = getString(statusTextId)
             }
 
+            syncHoldUI(state == Call.STATE_HOLDING)
             callManage.beVisibleIf(!isCallEnded && call.hasCapability(Call.Details.CAPABILITY_MANAGE_CONFERENCE))
-            setActionButtonEnabled(callSwap, enabled = !isCallEnded && state == Call.STATE_ACTIVE)
-            setActionButtonEnabled(callMerge, enabled = !isCallEnded && state == Call.STATE_ACTIVE)
+            setActionButtonEnabled(callSwap, enabled = !isCallEnded && CallManager.canSwap())
+            setActionButtonEnabled(callMerge, enabled = !isCallEnded && CallManager.canMerge())
         }
     }
 
     private fun updateState() {
         val phoneState = CallManager.getPhoneState()
+        if (phoneState is NoCall) {
+            if (!isCallEnded) {
+                endCall()
+            }
+            return
+        }
+
+        isCallEnded = false
         if (phoneState is SingleCall) {
             updateCallState(phoneState.call)
             updateCallOnHoldState(null)
             val state = phoneState.call.getStateCompat()
-            val isSingleCallActionsEnabled = !isCallEnded && (state == Call.STATE_ACTIVE || state == Call.STATE_DISCONNECTED
-                || state == Call.STATE_DISCONNECTING || state == Call.STATE_HOLDING)
-            setActionButtonEnabled(binding.callToggleHold, isSingleCallActionsEnabled)
-            setActionButtonEnabled(binding.callAdd, isSingleCallActionsEnabled)
+            val canHoldOrResume = !isCallEnded && (state == Call.STATE_ACTIVE || state == Call.STATE_HOLDING)
+            val canAddCall = !isCallEnded && (state == Call.STATE_ACTIVE || state == Call.STATE_HOLDING)
+            setActionButtonEnabled(binding.callToggleHold, canHoldOrResume)
+            setActionButtonEnabled(binding.callAdd, canAddCall)
         } else if (phoneState is TwoCalls) {
             updateCallState(phoneState.active)
             updateCallOnHoldState(phoneState.onHold)
@@ -679,6 +744,10 @@ class CallActivity : SimpleActivity() {
     private fun updateCallOnHoldState(call: Call?) {
         val hasCallOnHold = call != null
         if (hasCallOnHold) {
+            val secondaryState = call!!.getStateCompat()
+            binding.onHoldLabel.text = getString(
+                if (secondaryState == Call.STATE_HOLDING) R.string.call_on_hold else R.string.ongoing_call
+            )
             getCallContact(applicationContext, call) { contact ->
                 runOnUiThread {
                     binding.onHoldCallerName.text = getContactNameOrNumber(contact)
@@ -713,19 +782,61 @@ class CallActivity : SimpleActivity() {
     private fun initOutgoingCallUI() {
         enableProximitySensor()
         binding.incomingCallHolder.beGone()
-        binding.ongoingCallHolder.beVisible()
+        if (!binding.ongoingCallHolder.isVisible()) {
+            binding.ongoingCallHolder.alpha = 0f
+            binding.ongoingCallHolder.translationY = 24f
+            binding.ongoingCallHolder.beVisible()
+            binding.ongoingCallHolder.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(220L)
+                .setInterpolator(AccelerateDecelerateInterpolator())
+                .start()
+        }
         binding.callEnd.beVisible()
     }
 
     private fun callRinging() {
-        binding.incomingCallHolder.beVisible()
+        if (binding.dialpadWrapper.isVisible()) {
+            hideDialpad()
+        }
+        binding.ongoingCallHolder.beGone()
+        binding.callEnd.beGone()
+        if (!binding.incomingCallHolder.isVisible()) {
+            binding.incomingCallHolder.alpha = 0f
+            binding.incomingCallHolder.beVisible()
+            binding.incomingCallHolder.animate()
+                .alpha(1f)
+                .setDuration(200L)
+                .start()
+        }
+    }
+
+    private fun callHeld() {
+        enableProximitySensor()
+        binding.incomingCallHolder.beGone()
+        binding.ongoingCallHolder.beVisible()
+        binding.callEnd.beVisible()
+        callDurationHandler.removeCallbacks(updateCallDurationTask)
+        syncHoldUI(true)
     }
 
     private fun callStarted() {
         enableProximitySensor()
         binding.incomingCallHolder.beGone()
-        binding.ongoingCallHolder.beVisible()
+        if (!binding.ongoingCallHolder.isVisible()) {
+            binding.ongoingCallHolder.alpha = 0f
+            binding.ongoingCallHolder.translationY = 24f
+            binding.ongoingCallHolder.beVisible()
+            binding.ongoingCallHolder.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(220L)
+                .setInterpolator(AccelerateDecelerateInterpolator())
+                .start()
+        }
         binding.callEnd.beVisible()
+        syncHoldUI(false)
         callDurationHandler.removeCallbacks(updateCallDurationTask)
         callDurationHandler.post(updateCallDurationTask)
     }
@@ -739,7 +850,17 @@ class CallActivity : SimpleActivity() {
     }
 
     private fun endCall() {
+        val targetCall = CallManager.getRingingCall() ?: CallManager.getPrimaryCall()
+        val hasRemainingCall = CallManager.hasOtherLiveCalls(excluding = targetCall)
+
         CallManager.reject()
+
+        // If another call is still active or on hold (e.g. declining a waiting call or ending 1 of 2 calls),
+        // stay in CallActivity and let CallManager transition smoothly back to the remaining call.
+        if (hasRemainingCall) {
+            return
+        }
+
         disableProximitySensor()
         audioRouteChooserDialog?.dismissAllowingStateLoss()
 
@@ -759,7 +880,7 @@ class CallActivity : SimpleActivity() {
                 disableAllActionButtons()
                 @SuppressLint("SetTextI18n")
                 binding.callStatusLabel.text = "${callDuration.getFormattedDuration()} (${getString(R.string.call_ended)})"
-                Handler(mainLooper).postDelayed(3000) {
+                Handler(mainLooper).postDelayed(1200) {
                     safeFinishAndRemoveTask()
                 }
             } else {

@@ -134,20 +134,18 @@ class MainActivity : SimpleActivity() {
         }
 
         if (!binding.mainMenu.isSearchOpen) {
-            refreshItems(true)
+            refreshItems(false)
         }
 
         val configFontSize = config.fontSize
         if (storedFontSize != configFontSize) {
+            storedFontSize = configFontSize
             getAllFragments().forEach {
                 it?.fontSizeChanged()
             }
         }
 
         checkShortcuts()
-        Handler().postDelayed({
-            getRecentsFragment()?.refreshItems()
-        }, 2000)
     }
 
     override fun onPause() {
@@ -288,11 +286,31 @@ class MainActivity : SimpleActivity() {
             .build()
     }
 
-    private fun styleTabItem(view: android.view.View?, isActive: Boolean, drawableId: Int) {
+    private fun styleTabItem(view: android.view.View?, isActive: Boolean, drawableId: Int, animate: Boolean = false) {
         updateBottomTabItemColors(view, isActive, drawableId)
         val holder = view?.findViewById<android.view.View>(R.id.tab_item_holder)
         holder?.setBackgroundResource(if (isActive) R.drawable.bg_tab_active_pill else 0)
-        holder?.alpha = if (isActive) 1f else 0.58f
+        if (animate && holder != null) {
+            holder.animate().cancel()
+            holder.animate()
+                .alpha(if (isActive) 1f else 0.58f)
+                .setDuration(150L)
+                .start()
+            if (isActive) {
+                val icon = view.findViewById<android.view.View>(R.id.tab_item_icon)
+                icon?.animate()?.cancel()
+                icon?.scaleX = 0.85f
+                icon?.scaleY = 0.85f
+                icon?.animate()
+                    ?.scaleX(1f)
+                    ?.scaleY(1f)
+                    ?.setDuration(220L)
+                    ?.setInterpolator(android.view.animation.OvershootInterpolator(2.0f))
+                    ?.start()
+            }
+        } else {
+            holder?.alpha = if (isActive) 1f else 0.58f
+        }
     }
 
     private fun setupTabColors() {
@@ -370,8 +388,17 @@ class MainActivity : SimpleActivity() {
             }, 100L)
         }
 
-        binding.mainDialpadButton.setOnClickListener {
-            launchDialpad()
+        binding.mainDialpadButton.setOnClickListener { fab ->
+            fab.animate().cancel()
+            fab.animate()
+                .scaleX(0.90f)
+                .scaleY(0.90f)
+                .setDuration(70L)
+                .withEndAction {
+                    fab.animate().scaleX(1f).scaleY(1f).setDuration(130L).start()
+                    launchDialpad()
+                }
+                .start()
         }
 
         binding.viewPager.onGlobalLayout {
@@ -400,12 +427,12 @@ class MainActivity : SimpleActivity() {
 
         binding.mainTabsHolder.onTabSelectionChanged(
             tabUnselectedAction = {
-                styleTabItem(it.customView, false, getDeselectedTabDrawableIds()[it.position])
+                styleTabItem(it.customView, false, getDeselectedTabDrawableIds()[it.position], animate = true)
             },
             tabSelectedAction = {
                 getCurrentFragment()?.onSearchQueryChanged(binding.mainMenu.getCurrentQuery())
                 binding.viewPager.setCurrentItem(it.position, false)
-                styleTabItem(it.customView, true, getSelectedTabDrawableIds()[it.position])
+                styleTabItem(it.customView, true, getSelectedTabDrawableIds()[it.position], animate = true)
 
                 val lastPosition = binding.mainTabsHolder.tabCount - 1
                 if (it.position == lastPosition && config.showTabs and TAB_CALL_HISTORY > 0) {
@@ -553,6 +580,7 @@ class MainActivity : SimpleActivity() {
             try {
                 cachedContacts.clear()
                 cachedContacts.addAll(contacts)
+                com.biscphone.helpers.ContactLookupCache.seedFromContacts(applicationContext, contacts)
             } catch (ignored: Exception) {
             }
         }

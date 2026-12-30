@@ -63,6 +63,10 @@ class CallService : InCallService() {
             } catch (_: Exception) {
                 callNotificationManager.setupNotification(lowPriority = false)
             }
+        } else if (CallActivity.isActivityVisible) {
+            // Call waiting: user is already on the caller screen; CallActivity will transition directly
+            callOverlayManager.hideOverlay()
+            callNotificationManager.setupNotification(lowPriority = true)
         } else if (hasOverlayPermission && !isDeviceLocked && !config.alwaysShowFullscreen) {
             // Incoming call while unlocked: show the floating glassmorphic overlay heads-up window
             callOverlayManager.showOverlay()

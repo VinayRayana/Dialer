@@ -588,15 +588,12 @@ class CustomizationActivity : BaseSimpleActivity() {
     }
 
     private fun updateFontDisplay() {
-        binding.customizationFont.text = when (curFontType) {
-            FONT_TYPE_MONOSPACE -> getString(R.string.font_monospace)
-            FONT_TYPE_CUSTOM -> curFontFileName.ifEmpty { getString(R.string.select_font_file) }
-            else -> getString(R.string.system_default)
-        }
+        binding.customizationFont.text = FontHelper.getFontDisplayName(this, curFontType, curFontFileName)
     }
 
     private fun fontPickerClicked() {
         val items = arrayListOf(
+            RadioItem(com.biscphone.commons.helpers.FONT_TYPE_BISCPHONE, getString(R.string.font_space_grotesk)),
             RadioItem(FONT_TYPE_SYSTEM_DEFAULT, getString(R.string.system_default)),
             RadioItem(FONT_TYPE_MONOSPACE, getString(R.string.font_monospace)),
             RadioItem(FONT_TYPE_CUSTOM, getString(R.string.select_font_file))

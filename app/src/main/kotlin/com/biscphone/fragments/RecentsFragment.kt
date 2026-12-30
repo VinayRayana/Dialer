@@ -1,7 +1,12 @@
 package com.biscphone.fragments
 
 import android.content.Context
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.provider.CallLog
 import android.util.AttributeSet
+import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.ItemTouchHelper
 import com.biscphone.commons.extensions.baseConfig
 import com.biscphone.commons.extensions.beGone
@@ -44,6 +49,53 @@ class RecentsFragment(
 
     private var searchQuery: String? = null
     private var recentsHelper = RecentsHelper(context)
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var isObserverRegistered = false
+    private val debouncedRefreshRunnable = Runnable {
+        refreshCallLog(loadAll = false)
+    }
+    private val callLogObserver = object : ContentObserver(mainHandler) {
+        override fun onChange(selfChange: Boolean) {
+            super.onChange(selfChange)
+            mainHandler.removeCallbacks(debouncedRefreshRunnable)
+            mainHandler.postDelayed(debouncedRefreshRunnable, 120L)
+        }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        registerCallLogObserver()
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        unregisterCallLogObserver()
+        mainHandler.removeCallbacks(debouncedRefreshRunnable)
+    }
+
+    private fun registerCallLogObserver() {
+        if (!isObserverRegistered && context.hasPermission(PERMISSION_READ_CALL_LOG)) {
+            try {
+                context.contentResolver.registerContentObserver(
+                    CallLog.Calls.CONTENT_URI,
+                    true,
+                    callLogObserver
+                )
+                isObserverRegistered = true
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun unregisterCallLogObserver() {
+        if (isObserverRegistered) {
+            try {
+                context.contentResolver.unregisterContentObserver(callLogObserver)
+            } catch (_: Exception) {
+            }
+            isObserverRegistered = false
+        }
+    }
 
     override fun onFinishInflate() {
         super.onFinishInflate()
@@ -136,6 +188,7 @@ class RecentsFragment(
             if (it) {
                 binding.recentsPlaceholder.text = context.getString(R.string.no_previous_calls)
                 binding.recentsPlaceholder2.beGone()
+                registerCallLogObserver()
                 refreshCallLog()
             }
         }
@@ -195,6 +248,12 @@ class RecentsFragment(
                 )
 
                 recentsAdapter = adapter
+                binding.recentsList.itemAnimator = DefaultItemAnimator().apply {
+                    addDuration = 180L
+                    removeDuration = 160L
+                    moveDuration = 180L
+                    supportsChangeAnimations = false
+                }
                 binding.recentsList.adapter = adapter
                 adapter.updateItems(recents)
 
@@ -254,20 +313,8 @@ class RecentsFragment(
             return
         }
 
-        ContactsHelper(context).getContacts(showOnlyContactsWithNumbers = true) { contacts ->
-            ensureBackgroundThread {
-                val privateContacts = getPrivateContacts()
-                val updatedCalls = updateNamesIfEmpty(
-                    calls = maybeFilterPrivateCalls(calls, privateContacts),
-                    contacts = contacts,
-                    privateContacts = privateContacts
-                )
-
-                callback(
-                    groupCallsByDate(updatedCalls)
-                )
-            }
-        }
+        // RecentsHelper already resolved contact names, photos, and private-contact filtering via ContactLookupCache
+        callback(groupCallsByDate(calls))
     }
 
     private fun getPrivateContacts(): ArrayList<Contact> {

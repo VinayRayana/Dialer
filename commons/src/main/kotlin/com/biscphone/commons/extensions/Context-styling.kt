@@ -189,9 +189,9 @@ fun Context.syncGlobalConfig(callback: (() -> Unit)? = null) {
 
 private fun Context.validateFontSettings() {
     if (baseConfig.fontType == FONT_TYPE_CUSTOM) {
-        val typeface = FontHelper.getTypeface(this)
-        if (typeface == Typeface.DEFAULT) {
-            baseConfig.fontType = FONT_TYPE_SYSTEM_DEFAULT
+        val fontFile = File(FontHelper.getFontsDir(this), baseConfig.fontName)
+        if (baseConfig.fontName.isEmpty() || !fontFile.exists()) {
+            baseConfig.fontType = com.biscphone.commons.helpers.FONT_TYPE_BISCPHONE
             baseConfig.fontName = ""
             FontHelper.clearCache()
         }

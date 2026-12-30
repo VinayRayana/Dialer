@@ -142,6 +142,8 @@ abstract class BaseSimpleActivity : EdgeToEdgeActivity() {
     var useDynamicTheme = true
     var checkedDocumentPath = ""
     var configItemsToExport = LinkedHashMap<String, Any>()
+    private var appliedFontType = -1
+    private var appliedFontName = ""
 
     private lateinit var backCallback: OnBackPressedCallback
 
@@ -188,6 +190,8 @@ abstract class BaseSimpleActivity : EdgeToEdgeActivity() {
         }
 
         installFontInflaterFactory()
+        appliedFontType = baseConfig.fontType
+        appliedFontName = baseConfig.fontName
         super.onCreate(savedInstanceState)
         WindowCompat.enableEdgeToEdge(window)
         registerBackPressedCallback()
@@ -214,6 +218,12 @@ abstract class BaseSimpleActivity : EdgeToEdgeActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (appliedFontType != -1 && (appliedFontType != baseConfig.fontType || appliedFontName != baseConfig.fontName)) {
+            appliedFontType = baseConfig.fontType
+            appliedFontName = baseConfig.fontName
+            recreate()
+            return
+        }
         if (useDynamicTheme) {
             setTheme(getThemeId(showTransparentTop = true))
             updateBackgroundColor(getProperBackgroundColor())

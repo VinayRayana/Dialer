@@ -1342,7 +1342,9 @@ fun Context.applyFontToTextView(
     typeface: Typeface = FontHelper.getTypeface(this),
     force: Boolean = false
 ) {
-    if (typeface == Typeface.DEFAULT && !force) return // avoid unnecessary calls and overwrites
+    // When BiscPhone's bundled Space Grotesk is active and not forced, let XML @font/bisc_font and
+    // explicit weight variants (@font/space_grotesk_medium / semibold) render naturally.
+    if (baseConfig.fontType == com.biscphone.commons.helpers.FONT_TYPE_BISCPHONE && !force) return
     val existingStyle = textView.typeface?.style ?: Typeface.NORMAL
     textView.setTypeface(typeface, existingStyle)
 }

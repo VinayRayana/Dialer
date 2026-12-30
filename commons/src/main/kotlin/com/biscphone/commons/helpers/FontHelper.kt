@@ -2,6 +2,8 @@ package com.biscphone.commons.helpers
 
 import android.content.Context
 import android.graphics.Typeface
+import androidx.core.content.res.ResourcesCompat
+import com.biscphone.commons.R
 import com.biscphone.commons.extensions.baseConfig
 import com.biscphone.commons.extensions.ensureFontPresentLocally
 import java.io.File
@@ -26,24 +28,47 @@ object FontHelper {
         cachedFontType = fontType
         cachedFontFileName = fontFileName
         cachedTypeface = when (fontType) {
+            FONT_TYPE_BISCPHONE -> loadBundledBiscFont(context)
+            FONT_TYPE_SYSTEM_DEFAULT -> Typeface.DEFAULT
             FONT_TYPE_MONOSPACE -> Typeface.MONOSPACE
             FONT_TYPE_CUSTOM -> loadCustomFont(context, fontFileName)
-            else -> Typeface.DEFAULT
+            else -> loadBundledBiscFont(context)
         }
         return cachedTypeface!!
     }
 
+    fun getFontDisplayName(
+        context: Context,
+        fontType: Int = context.baseConfig.fontType,
+        fontFileName: String = context.baseConfig.fontName
+    ): String {
+        return when (fontType) {
+            FONT_TYPE_SYSTEM_DEFAULT -> context.getString(R.string.system_default)
+            FONT_TYPE_MONOSPACE -> context.getString(R.string.font_monospace)
+            FONT_TYPE_CUSTOM -> fontFileName.ifEmpty { context.getString(R.string.select_font_file) }
+            else -> context.getString(R.string.font_space_grotesk)
+        }
+    }
+
+    private fun loadBundledBiscFont(context: Context): Typeface {
+        return try {
+            ResourcesCompat.getFont(context, R.font.bisc_font) ?: Typeface.DEFAULT
+        } catch (_: Exception) {
+            Typeface.DEFAULT
+        }
+    }
+
     private fun loadCustomFont(context: Context, fileName: String): Typeface {
-        if (fileName.isEmpty()) return Typeface.DEFAULT
+        if (fileName.isEmpty()) return loadBundledBiscFont(context)
         val fontFile = File(getFontsDir(context), fileName)
         if (!fontFile.exists()) {
             context.ensureFontPresentLocally(fileName)
         }
 
         return try {
-            if (fontFile.exists()) Typeface.createFromFile(fontFile) else Typeface.DEFAULT
+            if (fontFile.exists()) Typeface.createFromFile(fontFile) else loadBundledBiscFont(context)
         } catch (_: Exception) {
-            Typeface.DEFAULT
+            loadBundledBiscFont(context)
         }
     }
 

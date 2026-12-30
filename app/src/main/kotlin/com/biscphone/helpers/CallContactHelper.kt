@@ -2,12 +2,9 @@ package com.biscphone.helpers
 
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.telecom.Call
 import com.biscphone.commons.extensions.formatPhoneNumber
-import com.biscphone.commons.extensions.getMyContactsCursor
-import com.biscphone.commons.extensions.getPhoneNumberTypeText
-import com.biscphone.commons.helpers.ContactsHelper
-import com.biscphone.commons.helpers.MyContactsContentProvider
 import com.biscphone.commons.helpers.ensureBackgroundThread
 import com.biscphone.R
 import com.biscphone.extensions.config
@@ -20,61 +17,73 @@ fun getCallContact(context: Context, call: Call?, callback: (CallContact) -> Uni
         return
     }
 
-    val privateCursor = context.getMyContactsCursor(favoritesOnly = false, withPhoneNumbersOnly = true)
+    val handle = try {
+        call?.details?.handle?.toString()
+    } catch (_: NullPointerException) {
+        null
+    }
+
+    if (handle == null) {
+        callback(CallContact("", "", "", ""))
+        return
+    }
+
+    val uri = Uri.decode(handle)
+    if (!uri.startsWith("tel:")) {
+        callback(CallContact("", "", "", ""))
+        return
+    }
+
+    val number = uri.substringAfter("tel:")
+    val formattedNumber = if (context.config.formatPhoneNumbers) {
+        number.formatPhoneNumber()
+    } else {
+        number
+    }
+
+    // Tier 0 (0ms): Immediate in-memory cache hit for instant caller display
+    val cached = ContactLookupCache.getCached(number)
+    if (cached != null) {
+        callback(
+            CallContact(
+                name = cached.name.ifEmpty { formattedNumber },
+                photoUri = cached.photoUri,
+                number = formattedNumber,
+                numberLabel = if (cached.hasMultipleNumbers) cached.numberLabel else ""
+            )
+        )
+        return
+    }
+
+    // Emit Telecom's own contactDisplayName immediately if available while PhoneLookup fetches avatar/label
+    val telecomName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        call?.details?.contactDisplayName?.takeIf { it.isNotBlank() }
+    } else {
+        null
+    } ?: call?.details?.callerDisplayName?.takeIf { it.isNotBlank() }
+
+    if (!telecomName.isNullOrBlank()) {
+        callback(CallContact(name = telecomName, photoUri = "", number = formattedNumber, numberLabel = ""))
+    }
+
+    // Tier 1 (<10ms): Indexed SQLite PhoneLookup query on background thread
     ensureBackgroundThread {
-        val callContact = CallContact("", "", "", "")
-        val handle = try {
-            call?.details?.handle?.toString()
-        } catch (e: NullPointerException) {
-            null
+        val lookedUp = ContactLookupCache.lookupSingleFast(context, number)
+        val result = if (lookedUp != null) {
+            CallContact(
+                name = lookedUp.name.ifEmpty { formattedNumber },
+                photoUri = lookedUp.photoUri,
+                number = formattedNumber,
+                numberLabel = lookedUp.numberLabel
+            )
+        } else {
+            CallContact(
+                name = telecomName ?: formattedNumber,
+                photoUri = "",
+                number = formattedNumber,
+                numberLabel = ""
+            )
         }
-
-        if (handle == null) {
-            callback(callContact)
-            return@ensureBackgroundThread
-        }
-
-        val uri = Uri.decode(handle)
-        if (uri.startsWith("tel:")) {
-            val number = uri.substringAfter("tel:")
-            ContactsHelper(context).getContacts(getAll = true, showOnlyContactsWithNumbers = true) { contacts ->
-                val privateContacts = MyContactsContentProvider.getContacts(context, privateCursor)
-                if (privateContacts.isNotEmpty()) {
-                    contacts.addAll(privateContacts)
-                }
-
-                val contactsWithMultipleNumbers = contacts.filter { it.phoneNumbers.size > 1 }
-                val numbersToContactIDMap = HashMap<String, Int>()
-                contactsWithMultipleNumbers.forEach { contact ->
-                    contact.phoneNumbers.forEach { phoneNumber ->
-                        numbersToContactIDMap[phoneNumber.value] = contact.contactId
-                        numbersToContactIDMap[phoneNumber.normalizedNumber] = contact.contactId
-                    }
-                }
-
-                callContact.number = if (context.config.formatPhoneNumbers) {
-                    number.formatPhoneNumber()
-                } else {
-                    number
-                }
-
-                val contact = contacts.firstOrNull { it.doesHavePhoneNumber(number) }
-                if (contact != null) {
-                    callContact.name = contact.getNameToDisplay()
-                    callContact.photoUri = contact.photoUri
-
-                    if (contact.phoneNumbers.size > 1) {
-                        val specificPhoneNumber = contact.phoneNumbers.firstOrNull { it.value == number }
-                        if (specificPhoneNumber != null) {
-                            callContact.numberLabel = context.getPhoneNumberTypeText(specificPhoneNumber.type, specificPhoneNumber.label)
-                        }
-                    }
-                } else {
-                    callContact.name = callContact.number
-                }
-
-                callback(callContact)
-            }
-        }
+        callback(result)
     }
 }

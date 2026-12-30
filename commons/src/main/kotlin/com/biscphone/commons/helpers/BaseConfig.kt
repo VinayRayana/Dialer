@@ -610,7 +610,7 @@ open class BaseConfig(val context: Context) {
 
     // Font customization
     var fontType: Int
-        get() = prefs.getInt(CUSTOM_FONT_TYPE, FONT_TYPE_SYSTEM_DEFAULT)
+        get() = prefs.getInt(CUSTOM_FONT_TYPE, FONT_TYPE_BISCPHONE)
         set(customFontType) = prefs.edit().putInt(CUSTOM_FONT_TYPE, customFontType).apply()
 
     var fontName: String

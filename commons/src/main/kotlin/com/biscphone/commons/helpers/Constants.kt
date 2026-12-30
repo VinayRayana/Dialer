@@ -359,9 +359,10 @@ const val FONT_SIZE_LARGE = 2
 const val FONT_SIZE_EXTRA_LARGE = 3
 
 // font types
-const val FONT_TYPE_SYSTEM_DEFAULT = 0
+const val FONT_TYPE_BISCPHONE = 0
 const val FONT_TYPE_MONOSPACE = 1
 const val FONT_TYPE_CUSTOM = 2
+const val FONT_TYPE_SYSTEM_DEFAULT = 3
 
 const val MONDAY_BIT = 1
 const val TUESDAY_BIT = 2

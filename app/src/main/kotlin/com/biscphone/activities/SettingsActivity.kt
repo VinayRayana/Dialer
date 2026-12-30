@@ -1,6 +1,8 @@
 package com.biscphone.activities
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.view.Menu
@@ -12,9 +14,11 @@ import com.biscphone.commons.dialogs.ChangeDateTimeFormatDialog
 import com.biscphone.commons.dialogs.RadioGroupDialog
 import com.biscphone.commons.extensions.baseConfig
 import com.biscphone.commons.extensions.beVisibleIf
+import com.biscphone.commons.extensions.getFilenameFromUri
 import com.biscphone.commons.extensions.getFontSizeText
 import com.biscphone.commons.extensions.getProperBackgroundColor
 import com.biscphone.commons.extensions.getProperPrimaryColor
+import com.biscphone.commons.extensions.isFontFile
 import com.biscphone.commons.extensions.showErrorToast
 import com.biscphone.commons.extensions.toast
 import com.biscphone.commons.extensions.updateTextColors
@@ -23,7 +27,13 @@ import com.biscphone.commons.helpers.FONT_SIZE_EXTRA_LARGE
 import com.biscphone.commons.helpers.FONT_SIZE_LARGE
 import com.biscphone.commons.helpers.FONT_SIZE_MEDIUM
 import com.biscphone.commons.helpers.FONT_SIZE_SMALL
+import com.biscphone.commons.helpers.FONT_TYPE_BISCPHONE
+import com.biscphone.commons.helpers.FONT_TYPE_CUSTOM
+import com.biscphone.commons.helpers.FONT_TYPE_MONOSPACE
+import com.biscphone.commons.helpers.FONT_TYPE_SYSTEM_DEFAULT
+import com.biscphone.commons.helpers.FontHelper
 import com.biscphone.commons.helpers.NavigationIcon
+import java.io.File
 import com.biscphone.commons.helpers.ON_CLICK_CALL_CONTACT
 import com.biscphone.commons.helpers.ON_CLICK_VIEW_CONTACT
 import com.biscphone.commons.helpers.TAB_CALL_HISTORY
@@ -76,6 +86,11 @@ class SettingsActivity : SimpleActivity() {
         }
     }
 
+    private val fontFilePicker =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            uri?.let { handleFontFileSelected(it) }
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(binding.root)
@@ -99,6 +114,7 @@ class SettingsActivity : SimpleActivity() {
         setupManageSpeedDial()
         setupChangeDateTimeFormat()
         setupFontSize()
+        setupFont()
         setupManageShownTabs()
         setupDefaultTab()
         setupOnContactClick()
@@ -220,6 +236,84 @@ class SettingsActivity : SimpleActivity() {
                 config.fontSize = it as Int
                 binding.settingsFontSize.text = getFontSizeText()
             }
+        }
+    }
+
+    private fun setupFont() {
+        binding.settingsFont.text = FontHelper.getFontDisplayName(this)
+        binding.settingsFontHolder.setOnClickListener {
+            val items = arrayListOf(
+                RadioItem(FONT_TYPE_BISCPHONE, getString(com.biscphone.commons.R.string.font_space_grotesk)),
+                RadioItem(FONT_TYPE_SYSTEM_DEFAULT, getString(com.biscphone.commons.R.string.system_default)),
+                RadioItem(FONT_TYPE_MONOSPACE, getString(com.biscphone.commons.R.string.font_monospace)),
+                RadioItem(FONT_TYPE_CUSTOM, getString(com.biscphone.commons.R.string.select_font_file))
+            )
+
+            RadioGroupDialog(this@SettingsActivity, items, baseConfig.fontType) { selected ->
+                val selectedType = selected as Int
+                if (selectedType == FONT_TYPE_CUSTOM) {
+                    openFontFilePicker()
+                } else {
+                    baseConfig.fontType = selectedType
+                    baseConfig.fontName = ""
+                    FontHelper.clearCache()
+                    recreate()
+                }
+            }
+        }
+    }
+
+    private fun openFontFilePicker() {
+        try {
+            fontFilePicker.launch(
+                arrayOf(
+                    "font/ttf",
+                    "font/otf",
+                    "application/x-font-ttf",
+                    "application/x-font-otf",
+                    "*/*"
+                )
+            )
+        } catch (_: ActivityNotFoundException) {
+            toast(com.biscphone.commons.R.string.system_service_disabled)
+        }
+    }
+
+    private fun handleFontFileSelected(uri: Uri) {
+        try {
+            val fileName = getFilenameFromUri(uri)
+            if (fileName.isEmpty() || !fileName.isFontFile()) {
+                toast(com.biscphone.commons.R.string.invalid_font_file)
+                return
+            }
+
+            val fontData = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            if (fontData == null) {
+                toast(com.biscphone.commons.R.string.invalid_font_file)
+                return
+            }
+
+            val tempFile = File(cacheDir, fileName)
+            tempFile.writeBytes(fontData)
+            try {
+                Typeface.createFromFile(tempFile)
+            } catch (_: Exception) {
+                tempFile.delete()
+                toast(com.biscphone.commons.R.string.invalid_font_file)
+                return
+            }
+            tempFile.delete()
+
+            if (FontHelper.saveFontData(this, fontData, fileName)) {
+                baseConfig.fontType = FONT_TYPE_CUSTOM
+                baseConfig.fontName = fileName
+                FontHelper.clearCache()
+                recreate()
+            } else {
+                toast(com.biscphone.commons.R.string.invalid_font_file)
+            }
+        } catch (_: Exception) {
+            toast(com.biscphone.commons.R.string.invalid_font_file)
         }
     }
 

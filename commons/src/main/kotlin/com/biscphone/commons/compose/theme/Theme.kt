@@ -119,12 +119,16 @@ private fun getCustomTypography(context: Context): Typography {
     val fontType = baseConfig.fontType
     
     val fontFamily = when (fontType) {
+        com.biscphone.commons.helpers.FONT_TYPE_SYSTEM_DEFAULT -> FontFamily.Default
         FONT_TYPE_MONOSPACE -> FontFamily.Monospace
         FONT_TYPE_CUSTOM -> {
             val typeface = FontHelper.getTypeface(context)
             FontFamily(Typeface(typeface))
         }
-        else -> FontFamily.Default
+        else -> {
+            val typeface = FontHelper.getTypeface(context, com.biscphone.commons.helpers.FONT_TYPE_BISCPHONE, "")
+            FontFamily(Typeface(typeface))
+        }
     }
     
     val defaultTypography = Typography()

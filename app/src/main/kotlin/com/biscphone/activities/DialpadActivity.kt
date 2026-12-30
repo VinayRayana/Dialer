@@ -65,7 +65,12 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 class DialpadActivity : SimpleActivity() {
+    companion object {
+        const val EXTRA_IS_ADD_CALL = "extra_is_add_call"
+    }
+
     private val binding by viewBinding(ActivityDialpadBinding::inflate)
+    private var isAddCallMode = false
 
     private var allContacts = ArrayList<Contact>()
     private var speedDialValues = ArrayList<SpeedDial>()
@@ -93,6 +98,7 @@ class DialpadActivity : SimpleActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(binding.root)
+        isAddCallMode = intent.getBooleanExtra(EXTRA_IS_ADD_CALL, false)
         hasRussianLocale = Locale.getDefault().language == "ru"
 
         binding.apply {
@@ -193,6 +199,16 @@ class DialpadActivity : SimpleActivity() {
             letterFastscrollerThumb.setupWithFastScroller(letterFastscroller)
             letterFastscrollerThumb.textColor = properPrimaryColor.getContrastColor()
             letterFastscrollerThumb.thumbColor = properPrimaryColor.getColorStateList()
+
+            // Smooth sheet rise entrance animation
+            dialpadSheet.translationY = 48f
+            dialpadSheet.alpha = 0f
+            dialpadSheet.animate()
+                .translationY(0f)
+                .alpha(1f)
+                .setDuration(220L)
+                .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f))
+                .start()
         }
     }
 
@@ -420,6 +436,8 @@ class DialpadActivity : SimpleActivity() {
         view.setOnTouchListener { _, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
+                    view.animate().cancel()
+                    view.animate().scaleX(0.93f).scaleY(0.93f).setDuration(65L).start()
                     dialpadPressed(char, view)
                     startDialpadTone(char)
                     if (longClickable) {
@@ -431,6 +449,13 @@ class DialpadActivity : SimpleActivity() {
                 }
 
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    view.animate().cancel()
+                    view.animate()
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .setDuration(130L)
+                        .setInterpolator(android.view.animation.OvershootInterpolator(1.5f))
+                        .start()
                     stopDialpadTone(char)
                     if (longClickable) {
                         longPressHandler.removeCallbacksAndMessages(null)
