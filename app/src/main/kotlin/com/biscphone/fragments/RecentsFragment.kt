@@ -462,12 +462,7 @@ class RecentsFragment(
                 binding.recentsList.apply {
                     setItemViewCacheSize(24)
                     overScrollMode = android.view.View.OVER_SCROLL_ALWAYS
-                    itemAnimator = DefaultItemAnimator().apply {
-                        addDuration = 180L
-                        removeDuration = 160L
-                        moveDuration = 180L
-                        supportsChangeAnimations = false
-                    }
+                    itemAnimator = null
                     addOnScrollListener(object : androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
                         override fun onScrollStateChanged(recyclerView: androidx.recyclerview.widget.RecyclerView, newState: Int) {
                             (activity as? MainActivity)?.onListScrollStateChanged(

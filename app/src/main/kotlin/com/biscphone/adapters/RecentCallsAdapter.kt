@@ -104,7 +104,6 @@ class RecentCallsAdapter(
     init {
         initDrawables()
         setupDragListener(true)
-        setHasStableIds(true)
         (recyclerView.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
     }
 
@@ -156,8 +155,6 @@ class RecentCallsAdapter(
     }
 
     override fun getItemCount() = currentList.size
-
-    override fun getItemId(position: Int) = currentList[position].getItemId().toLong()
 
     override fun getSelectableItemCount() = currentList.filterIsInstance<RecentCall>().size
 
@@ -225,17 +222,11 @@ class RecentCallsAdapter(
     @SuppressLint("NotifyDataSetChanged")
     fun submitList(list: List<CallLogItem>?, resetScrollToTop: Boolean = false) {
         val next = list ?: emptyList()
-        val shouldPreserveScroll = !resetScrollToTop && currentList.isNotEmpty() && textToHighlight.isEmpty()
-        val layoutManager = recyclerView.layoutManager
-        val recyclerViewState = if (shouldPreserveScroll) layoutManager?.onSaveInstanceState() else null
-
         currentList = next
         notifyDataSetChanged()
 
         if (resetScrollToTop && next.isNotEmpty()) {
             recyclerView.scrollToPosition(0)
-        } else if (shouldPreserveScroll && layoutManager != null && recyclerViewState != null && !recyclerView.isComputingLayout) {
-            layoutManager.onRestoreInstanceState(recyclerViewState)
         }
         resetVisibleItemTransforms()
     }
