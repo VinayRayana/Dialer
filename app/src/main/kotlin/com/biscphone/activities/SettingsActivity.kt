@@ -6,7 +6,9 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.view.Menu
+import android.widget.LinearLayout
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import com.biscphone.commons.activities.ManageBlockedNumbersActivity
@@ -14,11 +16,15 @@ import com.biscphone.commons.dialogs.ChangeDateTimeFormatDialog
 import com.biscphone.commons.dialogs.RadioGroupDialog
 import com.biscphone.commons.extensions.baseConfig
 import com.biscphone.commons.extensions.beVisibleIf
+import com.biscphone.commons.extensions.getAlertDialogBuilder
+import com.biscphone.commons.extensions.getColorStateList
 import com.biscphone.commons.extensions.getFilenameFromUri
 import com.biscphone.commons.extensions.getFontSizeText
 import com.biscphone.commons.extensions.getProperBackgroundColor
 import com.biscphone.commons.extensions.getProperPrimaryColor
+import com.biscphone.commons.extensions.getProperTextColor
 import com.biscphone.commons.extensions.isFontFile
+import com.biscphone.commons.extensions.setupDialogStuff
 import com.biscphone.commons.extensions.showErrorToast
 import com.biscphone.commons.extensions.toast
 import com.biscphone.commons.extensions.updateTextColors
@@ -52,7 +58,9 @@ import com.biscphone.extensions.canLaunchAccountsConfiguration
 import com.biscphone.extensions.config
 import com.biscphone.extensions.launchAccountsConfiguration
 import com.biscphone.helpers.RecentsHelper
+import com.biscphone.models.Events
 import com.biscphone.models.RecentCall
+import org.greenrobot.eventbus.EventBus
 import java.util.Locale
 import kotlin.system.exitProcess
 
@@ -132,7 +140,9 @@ class SettingsActivity : SimpleActivity() {
         setupAlwaysShowFullscreen()
         setupCallsExport()
         setupCallsImport()
+        setupClearCallHistory()
         updateTextColors(binding.settingsHolder)
+        binding.settingsClearCallHistory.setTextColor(getColor(R.color.pastel_coral))
 
         binding.apply {
             arrayOf(
@@ -510,6 +520,75 @@ class SettingsActivity : SimpleActivity() {
         binding.settingsImportCallsHolder.setOnClickListener {
             getContent.launch(IMPORT_CALL_HISTORY_FILE_TYPES.toTypedArray())
         }
+    }
+
+    private fun setupClearCallHistory() {
+        binding.settingsClearCallHistoryHolder.setOnClickListener {
+            showClearCallHistoryVerificationDialog()
+        }
+    }
+
+    private fun showClearCallHistoryVerificationDialog() {
+        val density = resources.displayMetrics.density
+        val padH = (24 * density).toInt()
+        val padTop = (14 * density).toInt()
+        val padBottom = (4 * density).toInt()
+        val textColor = getProperTextColor()
+        val coralColor = getColor(R.color.pastel_coral)
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(padH, padTop, padH, padBottom)
+        }
+
+        val messageView = com.biscphone.commons.views.MyTextView(this).apply {
+            text = "${getString(R.string.clear_history_confirmation)}\n\n${getString(R.string.cannot_be_undone)}"
+            setTextColor(textColor)
+            textSize = 14f
+        }
+        container.addView(messageView)
+
+        val checkBox = com.biscphone.commons.views.MyAppCompatCheckbox(this).apply {
+            text = getString(R.string.clear_call_history_checkbox_confirm)
+            setTextColor(textColor)
+            buttonTintList = coralColor.getColorStateList()
+            textSize = 13.5f
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            lp.topMargin = (14 * density).toInt()
+            layoutParams = lp
+        }
+        container.addView(checkBox)
+
+        getAlertDialogBuilder()
+            .setPositiveButton(R.string.clear_call_history_action, null)
+            .setNegativeButton(com.biscphone.commons.R.string.cancel, null)
+            .apply {
+                setupDialogStuff(container, this, R.string.clear_call_history) { alertDialog ->
+                    val positiveBtn = alertDialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                    positiveBtn.isEnabled = false
+                    positiveBtn.alpha = 0.38f
+                    positiveBtn.setTextColor(coralColor)
+
+                    checkBox.setOnCheckedChangeListener { _, isChecked ->
+                        positiveBtn.isEnabled = isChecked
+                        positiveBtn.alpha = if (isChecked) 1f else 0.38f
+                    }
+
+                    positiveBtn.setOnClickListener {
+                        if (!checkBox.isChecked) return@setOnClickListener
+                        alertDialog.dismiss()
+                        RecentsHelper(this@SettingsActivity).removeAllRecentCalls(this@SettingsActivity) {
+                            EventBus.getDefault().post(Events.RefreshCallLog)
+                            runOnUiThread {
+                                toast(R.string.call_history_cleared)
+                            }
+                        }
+                    }
+                }
+            }
     }
 
     private fun importCallHistory(uri: Uri) {

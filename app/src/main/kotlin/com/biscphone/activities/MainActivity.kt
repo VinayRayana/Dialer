@@ -200,7 +200,6 @@ class MainActivity : SimpleActivity() {
     private fun refreshMenuItems() {
         val currentFragment = getCurrentFragment()
         binding.mainMenu.requireToolbar().menu.apply {
-            findItem(R.id.clear_call_history).isVisible = currentFragment == getRecentsFragment()
             findItem(R.id.sort).isVisible = currentFragment != getRecentsFragment()
             findItem(R.id.filter).isVisible = currentFragment != getRecentsFragment()
             findItem(R.id.create_new_contact).isVisible = currentFragment == getContactsFragment()
@@ -227,7 +226,6 @@ class MainActivity : SimpleActivity() {
 
             requireToolbar().setOnMenuItemClickListener { menuItem ->
                 when (menuItem.itemId) {
-                    R.id.clear_call_history -> clearCallHistory()
                     R.id.create_new_contact -> launchCreateNewContactIntent()
                     R.id.sort -> showSortingDialog(showCustomSorting = false)
                     R.id.filter -> showFilterDialog()
@@ -265,17 +263,6 @@ class MainActivity : SimpleActivity() {
             Intent(this, TutorialActivity::class.java).apply {
                 putExtra(TutorialActivity.EXTRA_IS_FIRST_LAUNCH, true)
                 startActivity(this)
-            }
-        }
-    }
-
-    private fun clearCallHistory() {
-        val confirmationText = "${getString(R.string.clear_history_confirmation)}\n\n${getString(R.string.cannot_be_undone)}"
-        ConfirmationDialog(this, confirmationText) {
-            RecentsHelper(this).removeAllRecentCalls(this) {
-                runOnUiThread {
-                    getRecentsFragment()?.refreshItems(invalidate = true)
-                }
             }
         }
     }
