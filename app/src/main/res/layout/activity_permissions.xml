@@ -1,0 +1,388 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/permissions_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/dark_surface_base">
+
+    <!-- Top bar: Back arrow (from Settings) or Skip (on onboarding) -->
+    <FrameLayout
+        android:id="@+id/permissions_top_bar"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="4dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <ImageView
+            android:id="@+id/permissions_back_btn"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_gravity="start|center_vertical"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/back"
+            android:padding="9dp"
+            android:src="@drawable/ic_arrow_left_vector"
+            android:visibility="gone"
+            tools:visibility="visible" />
+
+        <com.biscphone.commons.views.MyTextView
+            android:id="@+id/permissions_skip_btn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end|center_vertical"
+            android:alpha="0.65"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:fontFamily="@font/space_grotesk_medium"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="8dp"
+            android:text="@string/permissions_skip"
+            android:textSize="13sp" />
+
+    </FrameLayout>
+
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/permissions_scroll"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:clipToPadding="false"
+        android:overScrollMode="always"
+        android:scrollbars="none"
+        app:layout_constraintBottom_toTopOf="@+id/permissions_bottom_bar"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/permissions_top_bar">
+
+        <LinearLayout
+            android:id="@+id/permissions_content_holder"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="18dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="18dp">
+
+            <!-- Compact Brand Hero -->
+            <LinearLayout
+                android:id="@+id/permissions_hero"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:id="@+id/permissions_app_icon"
+                    android:layout_width="58dp"
+                    android:layout_height="58dp"
+                    android:contentDescription="@string/app_name"
+                    android:src="@mipmap/ic_launcher" />
+
+                <com.biscphone.commons.views.MyTextView
+                    android:id="@+id/permissions_title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:fontFamily="@font/space_grotesk_semibold"
+                    android:text="@string/permissions_setup_title"
+                    android:textSize="22sp" />
+
+                <com.biscphone.commons.views.MyTextView
+                    android:id="@+id/permissions_subtitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:alpha="0.65"
+                    android:gravity="center"
+                    android:text="@string/permissions_setup_subtitle"
+                    android:textSize="13sp" />
+
+                <com.biscphone.commons.views.MyTextView
+                    android:id="@+id/permissions_progress_pill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:fontFamily="@font/space_grotesk_medium"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="4dp"
+                    android:textSize="11.5sp"
+                    tools:text="2 of 4 ready" />
+
+            </LinearLayout>
+
+            <!-- Card 1: Default Phone App -->
+            <LinearLayout
+                android:id="@+id/perm_card_default_dialer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:background="@drawable/bg_glass_section_card"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="13dp">
+
+                <ImageView
+                    android:id="@+id/perm_icon_default_dialer"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:contentDescription="@null"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_phone_vector" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_marginEnd="10dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <com.biscphone.commons.views.MyTextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/space_grotesk_semibold"
+                        android:text="@string/permissions_default_dialer_title"
+                        android:textSize="14.5sp" />
+
+                    <com.biscphone.commons.views.MyTextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:alpha="0.68"
+                        android:lineSpacingExtra="2dp"
+                        android:text="@string/permissions_default_dialer_desc"
+                        android:textSize="12sp" />
+
+                </LinearLayout>
+
+                <com.biscphone.commons.views.MyTextView
+                    android:id="@+id/perm_status_default_dialer"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/space_grotesk_semibold"
+                    android:paddingHorizontal="11dp"
+                    android:paddingVertical="5dp"
+                    android:text="@string/permissions_status_allow"
+                    android:textSize="11.5sp" />
+
+            </LinearLayout>
+
+            <!-- Card 2: Core Runtime Permissions (Contacts, Call Log, Phone, Notifications) -->
+            <LinearLayout
+                android:id="@+id/perm_card_core"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:background="@drawable/bg_glass_section_card"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="13dp">
+
+                <ImageView
+                    android:id="@+id/perm_icon_core"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:contentDescription="@null"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_people_vector" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_marginEnd="10dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <com.biscphone.commons.views.MyTextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/space_grotesk_semibold"
+                        android:text="@string/permissions_core_title"
+                        android:textSize="14.5sp" />
+
+                    <com.biscphone.commons.views.MyTextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:alpha="0.68"
+                        android:lineSpacingExtra="2dp"
+                        android:text="@string/permissions_core_desc"
+                        android:textSize="12sp" />
+
+                </LinearLayout>
+
+                <com.biscphone.commons.views.MyTextView
+                    android:id="@+id/perm_status_core"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/space_grotesk_semibold"
+                    android:paddingHorizontal="11dp"
+                    android:paddingVertical="5dp"
+                    android:text="@string/permissions_status_allow"
+                    android:textSize="11.5sp" />
+
+            </LinearLayout>
+
+            <!-- Card 3: Full-Screen Call Alerts (Android 14+) -->
+            <LinearLayout
+                android:id="@+id/perm_card_fullscreen"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:background="@drawable/bg_glass_section_card"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="13dp">
+
+                <ImageView
+                    android:id="@+id/perm_icon_fullscreen"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:contentDescription="@null"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_call_accept" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_marginEnd="10dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <com.biscphone.commons.views.MyTextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/space_grotesk_semibold"
+                        android:text="@string/permissions_fullscreen_title"
+                        android:textSize="14.5sp" />
+
+                    <com.biscphone.commons.views.MyTextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:alpha="0.68"
+                        android:lineSpacingExtra="2dp"
+                        android:text="@string/permissions_fullscreen_desc"
+                        android:textSize="12sp" />
+
+                </LinearLayout>
+
+                <com.biscphone.commons.views.MyTextView
+                    android:id="@+id/perm_status_fullscreen"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/space_grotesk_semibold"
+                    android:paddingHorizontal="11dp"
+                    android:paddingVertical="5dp"
+                    android:text="@string/permissions_status_allow"
+                    android:textSize="11.5sp" />
+
+            </LinearLayout>
+
+            <!-- Card 4: Default Caller ID & Spam App (Android 10+, Recommended/Optional) -->
+            <LinearLayout
+                android:id="@+id/perm_card_caller_id"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:background="@drawable/bg_glass_section_card"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="13dp">
+
+                <ImageView
+                    android:id="@+id/perm_icon_caller_id"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:contentDescription="@null"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_filter_vector" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_marginEnd="10dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <com.biscphone.commons.views.MyTextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/space_grotesk_semibold"
+                        android:text="@string/permissions_caller_id_title"
+                        android:textSize="14.5sp" />
+
+                    <com.biscphone.commons.views.MyTextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:alpha="0.68"
+                        android:lineSpacingExtra="2dp"
+                        android:text="@string/permissions_caller_id_desc"
+                        android:textSize="12sp" />
+
+                </LinearLayout>
+
+                <com.biscphone.commons.views.MyTextView
+                    android:id="@+id/perm_status_caller_id"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/space_grotesk_semibold"
+                    android:paddingHorizontal="11dp"
+                    android:paddingVertical="5dp"
+                    android:text="@string/permissions_status_optional"
+                    android:textSize="11.5sp" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+    </androidx.core.widget.NestedScrollView>
+
+    <!-- Pinned Bottom CTA -->
+    <FrameLayout
+        android:id="@+id/permissions_bottom_bar"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="18dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="18dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
+
+        <com.biscphone.commons.views.MyTextView
+            android:id="@+id/permissions_cta_button"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:clickable="true"
+            android:elevation="8dp"
+            android:focusable="true"
+            android:fontFamily="@font/space_grotesk_semibold"
+            android:gravity="center"
+            android:text="@string/permissions_grant_cta"
+            android:textSize="15sp" />
+
+    </FrameLayout>
+
+</androidx.constraintlayout.widget.ConstraintLayout>

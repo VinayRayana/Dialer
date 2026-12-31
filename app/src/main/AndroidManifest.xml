@@ -75,6 +75,13 @@
             android:parentActivityName=".activities.MainActivity" />
 
         <activity
+            android:name=".activities.PermissionsActivity"
+            android:configChanges="orientation|screenSize"
+            android:exported="false"
+            android:label="@string/permissions_setup_title"
+            android:parentActivityName=".activities.MainActivity" />
+
+        <activity
             android:name=".activities.ContactDetailsActivity"
             android:configChanges="orientation|screenSize"
             android:exported="false"

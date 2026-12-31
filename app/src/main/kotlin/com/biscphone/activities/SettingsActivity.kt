@@ -110,6 +110,7 @@ class SettingsActivity : SimpleActivity() {
         setupCustomizeColors()
         setupUseEnglish()
         setupLanguage()
+        setupPermissions()
         setupManageBlockedNumbers()
         setupManageSpeedDial()
         setupChangeDateTimeFormat()
@@ -192,6 +193,22 @@ class SettingsActivity : SimpleActivity() {
             settingsLanguageHolder.beVisibleIf(isTiramisuPlus())
             settingsLanguageHolder.setOnClickListener {
                 launchChangeAppLanguageIntent()
+            }
+        }
+    }
+
+    private fun setupPermissions() {
+        binding.apply {
+            val allGranted = PermissionsActivity.hasAllRequiredPermissions(this@SettingsActivity)
+            settingsPermissionsStatus.text = getString(
+                if (allGranted) R.string.settings_permissions_all_granted
+                else R.string.settings_permissions_action_needed
+            )
+            settingsPermissionsHolder.setOnClickListener {
+                Intent(this@SettingsActivity, PermissionsActivity::class.java).apply {
+                    putExtra(PermissionsActivity.EXTRA_FROM_SETTINGS, true)
+                    startActivity(this)
+                }
             }
         }
     }

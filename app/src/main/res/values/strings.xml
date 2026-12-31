@@ -126,6 +126,30 @@
     <string name="import_call_history">Import call history</string>
     <string name="calling_accounts">Calling accounts</string>
 
+    <!-- Upfront Permissions Setup -->
+    <string name="permissions_setup_title">Set up BiscPhone</string>
+    <string name="permissions_setup_subtitle">Allow these once so calls, contacts, and lock-screen alerts work smoothly.</string>
+    <string name="permissions_skip">Skip</string>
+    <string name="permissions_grant_cta">Grant permissions</string>
+    <string name="permissions_continue_cta">Continue</string>
+    <string name="permissions_done_cta">Done</string>
+    <string name="permissions_status_granted">Granted</string>
+    <string name="permissions_status_allow">Allow</string>
+    <string name="permissions_status_optional">Optional</string>
+    <string name="permissions_progress_ready">%1$d of %2$d ready</string>
+    <string name="permissions_progress_all_set">All permissions ready</string>
+    <string name="permissions_default_dialer_title">Default phone app</string>
+    <string name="permissions_default_dialer_desc">Handle incoming and outgoing calls directly in BiscPhone</string>
+    <string name="permissions_core_title">Contacts, call log &amp; phone</string>
+    <string name="permissions_core_desc">Access contacts, call history, calling, and call notifications</string>
+    <string name="permissions_fullscreen_title">Full-screen call alerts</string>
+    <string name="permissions_fullscreen_desc">Show the incoming call screen even when your phone is locked</string>
+    <string name="permissions_caller_id_title">Caller ID &amp; spam protection</string>
+    <string name="permissions_caller_id_desc">Screen incoming calls and block spam or unknown numbers</string>
+    <string name="settings_permissions">Permissions &amp; default app</string>
+    <string name="settings_permissions_all_granted">All granted</string>
+    <string name="settings_permissions_action_needed">Action needed</string>
+
     <!-- FAQ -->
     <string name="faq_1_title">I hear incoming calls, but the screen doesn\'t turn on. What can I do?</string>
     <string name="faq_1_text">Such issues can have many device and system specific reasons, hard to say in general. You should look around in your device settings and make sure that the app is allowed to pop up when in background and allow displaying over other apps.</string>

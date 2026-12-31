@@ -14,6 +14,7 @@ import android.provider.Settings
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.viewpager.widget.ViewPager
 import com.google.android.material.snackbar.Snackbar
 import me.grantland.widget.AutofitHelper
@@ -58,11 +59,17 @@ class MainActivity : SimpleActivity() {
     private var launchedDialer = false
     private var fragmentsInitialized = false
     private var hasLaunchedTutorialThisSession = false
+    private var hasLaunchedPermissionsThisSession = false
     private var storedShowTabs = 0
     private var storedFontSize = 0
     private var storedStartNameWithSurname = false
     private var lastAppliedColorsKey: String = ""
     var cachedContacts = ArrayList<Contact>()
+
+    private val permissionsSetupLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            onPermissionsSetupCompleted()
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -75,25 +82,23 @@ class MainActivity : SimpleActivity() {
         EventBus.getDefault().register(this)
         launchedDialer = savedInstanceState?.getBoolean(OPEN_DIAL_PAD_AT_LAUNCH) ?: false
 
-        if (isDefaultDialer()) {
-            checkContactPermissions()
-
-            handleFullScreenNotificationsPermission { granted ->
-                if (!granted) {
-                    toast(com.biscphone.commons.R.string.notifications_disabled)
-                }
-            }
-        } else {
-            launchSetDefaultDialerIntent()
-        }
-
-        if (isQPlus() && (config.blockUnknownNumbers || config.blockHiddenNumbers)) {
-            setDefaultCallerIdApp()
-        }
-
         setupTabs()
+        initFragments()
         Contact.sorting = config.sorting
         FastContactsLoader.preloadAsync(applicationContext)
+
+        if (PermissionsActivity.needsRequiredPermissions(this)) {
+            if (!hasLaunchedPermissionsThisSession) {
+                hasLaunchedPermissionsThisSession = true
+                permissionsSetupLauncher.launch(Intent(this, PermissionsActivity::class.java))
+            }
+        } else {
+            FastContactsLoader.ensureObserverRegistered(applicationContext)
+            if (isQPlus() && (config.blockUnknownNumbers || config.blockHiddenNumbers)) {
+                setDefaultCallerIdApp()
+            }
+            maybeShowTutorialOnFirstLaunch()
+        }
     }
 
     override fun onResume() {
@@ -160,7 +165,7 @@ class MainActivity : SimpleActivity() {
         super.onActivityResult(requestCode, resultCode, resultData)
         // we don't really care about the result, the app can work without being the default Dialer too
         if (requestCode == REQUEST_CODE_SET_DEFAULT_DIALER) {
-            checkContactPermissions()
+            onPermissionsSetupCompleted()
         } else if (requestCode == REQUEST_CODE_SET_DEFAULT_CALLER_ID && resultCode != Activity.RESULT_OK) {
             toast(R.string.must_make_default_caller_id_app, length = Toast.LENGTH_LONG)
             baseConfig.blockUnknownNumbers = false
@@ -239,18 +244,18 @@ class MainActivity : SimpleActivity() {
         binding.mainMenu.updateColors()
     }
 
-    private fun checkContactPermissions() {
-        handlePermission(PERMISSION_READ_CONTACTS) { granted ->
-            initFragments()
-            if (granted) {
-                com.biscphone.helpers.ContactLookupCache.invalidate()
-                FastContactsLoader.ensureObserverRegistered(applicationContext)
-                getContactsFragment()?.setupFragment()
-                getContactsFragment()?.refreshItems(invalidate = true)
-                getRecentsFragment()?.refreshItems(invalidate = true)
-            }
-            maybeShowTutorialOnFirstLaunch()
+    private fun onPermissionsSetupCompleted() {
+        if (hasPermission(PERMISSION_READ_CONTACTS)) {
+            com.biscphone.helpers.ContactLookupCache.invalidate()
+            FastContactsLoader.ensureObserverRegistered(applicationContext)
+            getContactsFragment()?.setupFragment()
+            getContactsFragment()?.refreshItems(invalidate = true)
         }
+        getRecentsFragment()?.refreshItems(invalidate = true)
+        if (isQPlus() && (config.blockUnknownNumbers || config.blockHiddenNumbers)) {
+            setDefaultCallerIdApp()
+        }
+        maybeShowTutorialOnFirstLaunch()
     }
 
     private fun maybeShowTutorialOnFirstLaunch() {
@@ -452,7 +457,7 @@ class MainActivity : SimpleActivity() {
             refreshMenuItems()
         }
 
-        if (config.openDialPadAtLaunch && !launchedDialer) {
+        if (config.openDialPadAtLaunch && !launchedDialer && !PermissionsActivity.needsRequiredPermissions(this)) {
             launchDialpad()
             launchedDialer = true
         }
