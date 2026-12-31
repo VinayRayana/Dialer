@@ -11,8 +11,14 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven { setUrl("https://www.jitpack.io") }
-        mavenLocal()
+        maven {
+            setUrl("https://www.jitpack.io")
+            content {
+                includeGroupByRegex("com\\.github\\.aritraroy(\\..*)?")
+                includeGroupByRegex("com\\.github\\.tibbi(\\..*)?")
+                includeGroupByRegex("com\\.github\\.naveensingh(\\..*)?")
+            }
+        }
     }
 }
 include(":app", ":commons", ":fastscroll")

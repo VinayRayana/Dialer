@@ -174,7 +174,6 @@ class ManageBlockedNumbersActivity : BaseSimpleActivity() {
 
     private fun tryImportBlockedNumbersFromFile(uri: Uri) {
         when (uri.scheme) {
-            "file" -> importBlockedNumbers(uri.path!!)
             "content" -> {
                 val tempFile = getTempFile("blocked", "blocked_numbers.txt")
                 if (tempFile == null) {
@@ -182,13 +181,32 @@ class ManageBlockedNumbersActivity : BaseSimpleActivity() {
                     return
                 }
 
-                try {
-                    val inputStream = contentResolver.openInputStream(uri)
-                    val out = FileOutputStream(tempFile)
-                    inputStream!!.copyTo(out)
-                    importBlockedNumbers(tempFile.absolutePath)
-                } catch (e: Exception) {
-                    showErrorToast(e)
+                ensureBackgroundThread {
+                    try {
+                        val maxBytes = 5 * 1024 * 1024 // 5 MB cap
+                        val bytes = contentResolver.openInputStream(uri)?.use { input ->
+                            FontHelper.readBoundedBytes(input, maxBytes)
+                        }
+                        if (bytes == null) {
+                            toast(R.string.invalid_file_format)
+                            return@ensureBackgroundThread
+                        }
+                        FileOutputStream(tempFile).use { out ->
+                            out.write(bytes)
+                        }
+                        val result = BlockedNumbersImporter(this).importBlockedNumbers(tempFile.absolutePath)
+                        toast(
+                            when (result) {
+                                BlockedNumbersImporter.ImportResult.IMPORT_OK -> R.string.importing_successful
+                                BlockedNumbersImporter.ImportResult.IMPORT_FAIL -> R.string.no_items_found
+                            }
+                        )
+                        updateBlockedNumbers()
+                    } catch (e: Exception) {
+                        showErrorToast(e)
+                    } finally {
+                        tempFile.delete()
+                    }
                 }
             }
 

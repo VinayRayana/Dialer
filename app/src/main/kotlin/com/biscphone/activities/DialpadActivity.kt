@@ -71,6 +71,7 @@ class DialpadActivity : SimpleActivity() {
 
     private val binding by viewBinding(ActivityDialpadBinding::inflate)
     private var isAddCallMode = false
+    private var isApplyingExternalIntent = false
 
     private var allContacts = ArrayList<Contact>()
     private var t9NameIndex = HashMap<Int, String>()
@@ -264,13 +265,22 @@ class DialpadActivity : SimpleActivity() {
     }
 
     private fun checkDialIntent(): Boolean {
+        val data = intent.data
         return if (
             (intent.action == Intent.ACTION_DIAL || intent.action == Intent.ACTION_VIEW)
-            && intent.data != null && intent.dataString?.contains("tel:") == true
+            && data != null && data.scheme.equals("tel", ignoreCase = true)
         ) {
-            val number = Uri.decode(intent.dataString).substringAfter("tel:")
-            binding.dialpadInput.setText(number)
-            binding.dialpadInput.setSelection(number.length)
+            val rawPart = data.schemeSpecificPart.orEmpty()
+            val number = Uri.decode(rawPart)
+                .filter { !it.isISOControl() }
+                .take(64)
+            isApplyingExternalIntent = true
+            try {
+                binding.dialpadInput.setText(number)
+                binding.dialpadInput.setSelection(number.length)
+            } finally {
+                isApplyingExternalIntent = false
+            }
             true
         } else {
             false
@@ -335,18 +345,14 @@ class DialpadActivity : SimpleActivity() {
 
     private fun dialpadValueChanged(text: String) {
         val len = text.length
-        if (len > 8 && text.startsWith("*#*#") && text.endsWith("#*#*")) {
+        if (!isApplyingExternalIntent && len > 8 && text.startsWith("*#*#") && text.endsWith("#*#*")) {
             val secretCode = text.substring(4, text.length - 4)
-            if (isOreoPlus()) {
+            if (secretCode.isNotEmpty() && secretCode.all { it.isDigit() || it == '*' || it == '#' }) {
                 if (isDefaultDialer()) {
                     getSystemService(TelephonyManager::class.java)?.sendDialerSpecialCode(secretCode)
                 } else {
                     launchSetDefaultDialerIntent()
                 }
-            } else {
-                val intent =
-                    Intent(SECRET_CODE_ACTION, "android_secret_code://$secretCode".toUri())
-                sendBroadcast(intent)
             }
             return
         }

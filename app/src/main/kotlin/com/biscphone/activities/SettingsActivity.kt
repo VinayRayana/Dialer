@@ -281,28 +281,32 @@ class SettingsActivity : SimpleActivity() {
 
     private fun handleFontFileSelected(uri: Uri) {
         try {
-            val fileName = getFilenameFromUri(uri)
-            if (fileName.isEmpty() || !fileName.isFontFile()) {
+            val rawName = getFilenameFromUri(uri)
+            val fileName = FontHelper.sanitizeFontFileName(rawName)
+            if (fileName == null || !fileName.isFontFile()) {
                 toast(com.biscphone.commons.R.string.invalid_font_file)
                 return
             }
 
-            val fontData = contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            if (fontData == null) {
+            val fontData = contentResolver.openInputStream(uri)?.use {
+                FontHelper.readBoundedBytes(it)
+            }
+            if (fontData == null || fontData.isEmpty()) {
                 toast(com.biscphone.commons.R.string.invalid_font_file)
                 return
             }
 
-            val tempFile = File(cacheDir, fileName)
-            tempFile.writeBytes(fontData)
+            val ext = if (fileName.lowercase().endsWith(".otf")) ".otf" else ".ttf"
+            val tempFile = File.createTempFile("font_verify_", ext, cacheDir)
             try {
+                tempFile.writeBytes(fontData)
                 Typeface.createFromFile(tempFile)
             } catch (_: Exception) {
-                tempFile.delete()
                 toast(com.biscphone.commons.R.string.invalid_font_file)
                 return
+            } finally {
+                tempFile.delete()
             }
-            tempFile.delete()
 
             if (FontHelper.saveFontData(this, fontData, fileName)) {
                 baseConfig.fontType = FONT_TYPE_CUSTOM
@@ -492,27 +496,47 @@ class SettingsActivity : SimpleActivity() {
     }
 
     private fun importCallHistory(uri: Uri) {
-        try {
-            val jsonString = contentResolver.openInputStream(uri)!!.use { inputStream ->
-                inputStream.bufferedReader().readText()
-            }
+        com.biscphone.commons.helpers.ensureBackgroundThread {
+            try {
+                val maxImportBytes = 20 * 1024 * 1024 // 20 MB cap
+                val rawBytes = contentResolver.openInputStream(uri)?.use { inputStream ->
+                    FontHelper.readBoundedBytes(inputStream, maxImportBytes)
+                }
+                if (rawBytes == null) {
+                    toast(R.string.invalid_file_format)
+                    return@ensureBackgroundThread
+                }
 
-            val objects = Json.decodeFromString<List<RecentCall>>(jsonString)
+                val jsonString = rawBytes.toString(Charsets.UTF_8)
+                val parser = Json { ignoreUnknownKeys = true }
+                val objects = parser.decodeFromString<List<RecentCall>>(jsonString)
+                    .take(50_000)
+                    .map { call ->
+                        call.copy(
+                            phoneNumber = call.phoneNumber.take(64),
+                            name = call.name.take(256),
+                            duration = call.duration.coerceAtLeast(0),
+                            startTS = call.startTS.coerceAtLeast(0L)
+                        )
+                    }
 
-            if (objects.isEmpty()) {
-                toast(R.string.no_entries_for_importing)
-                return
-            }
+                if (objects.isEmpty()) {
+                    toast(R.string.no_entries_for_importing)
+                    return@ensureBackgroundThread
+                }
 
-            RecentsHelper(this).restoreRecentCalls(this, objects) {
-                toast(R.string.importing_successful)
+                runOnUiThread {
+                    RecentsHelper(this).restoreRecentCalls(this, objects) {
+                        toast(R.string.importing_successful)
+                    }
+                }
+            } catch (_: SerializationException) {
+                toast(R.string.invalid_file_format)
+            } catch (_: IllegalArgumentException) {
+                toast(R.string.invalid_file_format)
+            } catch (e: Exception) {
+                showErrorToast(e)
             }
-        } catch (_: SerializationException) {
-            toast(R.string.invalid_file_format)
-        } catch (_: IllegalArgumentException) {
-            toast(R.string.invalid_file_format)
-        } catch (e: Exception) {
-            showErrorToast(e)
         }
     }
 

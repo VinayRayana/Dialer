@@ -30,3 +30,13 @@
 # Keep custom views & launcher activity aliases
 -keep class com.biscphone.views.** { *; }
 -keep class com.biscphone.activities.SplashActivity { *; }
+
+# Strip debug/verbose/info logging in release builds to prevent PII leaks to logcat
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+}
+-assumenosideeffects class com.biscphone.commons.helpers.ConstantsKt {
+    public static int mydebug(...);
+}

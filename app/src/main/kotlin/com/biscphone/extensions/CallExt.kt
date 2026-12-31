@@ -106,10 +106,20 @@ fun SimpleActivity.getHandleToUse(
         if (it) {
             val defaultHandle =
                 telecomManager.getDefaultOutgoingPhoneAccount(PhoneAccount.SCHEME_TEL)
+            val explicitHandle = try {
+                if (intent?.hasExtra(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE) == true) {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableExtra<PhoneAccountHandle>(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE)
+                } else {
+                    null
+                }
+            } catch (_: Exception) {
+                null
+            }
             when {
                 forceSimSelector -> showSelectSimDialog(phoneNumber, callback)
-                intent?.hasExtra(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE) == true -> {
-                    callback(intent.getParcelableExtra(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE)!!)
+                explicitHandle != null -> {
+                    callback(explicitHandle)
                 }
 
                 config.getCustomSIM(phoneNumber) != null -> {

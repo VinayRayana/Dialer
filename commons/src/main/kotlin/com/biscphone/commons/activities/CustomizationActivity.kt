@@ -533,28 +533,32 @@ class CustomizationActivity : BaseSimpleActivity() {
 
     private fun handleFontFileSelected(uri: Uri) {
         try {
-            val fileName = getFilenameFromUri(uri)
-            if (fileName.isEmpty() || !fileName.isFontFile()) {
+            val rawName = getFilenameFromUri(uri)
+            val fileName = FontHelper.sanitizeFontFileName(rawName)
+            if (fileName == null || !fileName.isFontFile()) {
                 toast(R.string.invalid_font_file)
                 return
             }
 
-            val fontData = contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            if (fontData == null) {
+            val fontData = contentResolver.openInputStream(uri)?.use {
+                FontHelper.readBoundedBytes(it)
+            }
+            if (fontData == null || fontData.isEmpty()) {
                 toast(R.string.invalid_font_file)
                 return
             }
 
-            val tempFile = File(cacheDir, fileName)
-            tempFile.writeBytes(fontData)
+            val ext = if (fileName.lowercase().endsWith(".otf")) ".otf" else ".ttf"
+            val tempFile = File.createTempFile("font_verify_", ext, cacheDir)
             try {
+                tempFile.writeBytes(fontData)
                 Typeface.createFromFile(tempFile)
             } catch (_: Exception) {
-                tempFile.delete()
                 toast(R.string.invalid_font_file)
                 return
+            } finally {
+                tempFile.delete()
             }
-            tempFile.delete()
 
             if (FontHelper.saveFontData(this, fontData, fileName)) {
                 curFontType = FONT_TYPE_CUSTOM

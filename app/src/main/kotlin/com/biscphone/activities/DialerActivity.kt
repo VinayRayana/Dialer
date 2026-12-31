@@ -14,12 +14,19 @@ import com.biscphone.extensions.getHandleToUse
 
 class DialerActivity : SimpleActivity() {
     private var callNumber: Uri? = null
+    private var decodedPhoneNumber: String = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        if (intent.action == Intent.ACTION_CALL && intent.data != null) {
-            callNumber = intent.data
+        val incomingData = intent.data
+        val isTelScheme = incomingData?.scheme.equals("tel", ignoreCase = true)
+        val rawPart = incomingData?.schemeSpecificPart
+        val decoded = if (rawPart != null) Uri.decode(rawPart).trim() else ""
+
+        if (intent.action == Intent.ACTION_CALL && isTelScheme && decoded.isNotEmpty() && decoded.length <= 64) {
+            decodedPhoneNumber = decoded
+            callNumber = Uri.fromParts("tel", decoded, null)
 
             // make sure BiscPhone is the default Phone app before initiating an outgoing call
             if (!isDefaultDialer()) {
@@ -36,19 +43,25 @@ class DialerActivity : SimpleActivity() {
     @SuppressLint("MissingPermission")
     private fun initOutgoingCall() {
         try {
-            if (isNumberBlocked(callNumber.toString().replace("tel:", ""), getBlockedNumbers())) {
+            val numberToCall = callNumber
+            if (numberToCall == null || decodedPhoneNumber.isEmpty()) {
+                finish()
+                return
+            }
+
+            if (isNumberBlocked(decodedPhoneNumber, getBlockedNumbers())) {
                 toast(R.string.calling_blocked_number)
                 finish()
                 return
             }
 
-            getHandleToUse(intent, callNumber.toString()) { handle ->
+            getHandleToUse(intent, decodedPhoneNumber) { handle ->
                 if (handle != null) {
                     Bundle().apply {
                         putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, handle)
                         putBoolean(TelecomManager.EXTRA_START_CALL_WITH_VIDEO_STATE, false)
                         putBoolean(TelecomManager.EXTRA_START_CALL_WITH_SPEAKERPHONE, false)
-                        telecomManager.placeCall(callNumber, this)
+                        telecomManager.placeCall(numberToCall, this)
                     }
                 }
                 finish()

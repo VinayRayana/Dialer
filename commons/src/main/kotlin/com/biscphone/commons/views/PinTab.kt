@@ -16,7 +16,10 @@ import com.biscphone.commons.interfaces.BaseSecurityTab
 import com.biscphone.commons.interfaces.HashListener
 import java.math.BigInteger
 import java.security.MessageDigest
+import java.security.SecureRandom
 import java.util.Locale
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
 
 class PinTab(context: Context, attrs: AttributeSet) : BaseSecurityTab(context, attrs) {
     private var pin = ""
@@ -87,7 +90,6 @@ class PinTab(context: Context, attrs: AttributeSet) : BaseSecurityTab(context, a
 
     private fun confirmPIN() {
         if (!isLockedOut()) {
-            val newHash = getHashedPin()
             when {
                 pin.isEmpty() -> {
                     context.toast(id = R.string.please_enter_pin, length = Toast.LENGTH_LONG)
@@ -99,12 +101,12 @@ class PinTab(context: Context, attrs: AttributeSet) : BaseSecurityTab(context, a
                 }
 
                 computedHash.isEmpty() -> {
-                    computedHash = newHash
+                    computedHash = hashPinSalted(pin)
                     resetPin()
                     binding.pinLockTitle.setText(R.string.repeat_pin)
                 }
 
-                computedHash == newHash -> {
+                verifyPin(pin, computedHash) -> {
                     onCorrectPassword()
                 }
 
@@ -130,11 +132,58 @@ class PinTab(context: Context, attrs: AttributeSet) : BaseSecurityTab(context, a
         binding.pinLockCurrentPin.text = "*".repeat(pin.length)
     }
 
-    private fun getHashedPin(): String {
+    private fun hashPinSalted(rawPin: String): String {
+        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        val derived = derivePbkdf2(rawPin, salt, PBKDF2_ITERATIONS)
+        return "$PBKDF2_PREFIX${salt.toHex()}$${derived.toHex()}"
+    }
+
+    private fun verifyPin(rawPin: String, storedHash: String): Boolean {
+        return if (storedHash.startsWith(PBKDF2_PREFIX)) {
+            val parts = storedHash.removePrefix(PBKDF2_PREFIX).split('$')
+            if (parts.size != 2) return false
+            val salt = parts[0].hexToBytesOrNull() ?: return false
+            val expected = parts[1].hexToBytesOrNull() ?: return false
+            val actual = derivePbkdf2(rawPin, salt, PBKDF2_ITERATIONS)
+            MessageDigest.isEqual(actual, expected)
+        } else {
+            // Backward compatibility for legacy unsalted SHA-1 hashes
+            val legacyActual = getLegacySha1Hash(rawPin).toByteArray(Charsets.UTF_8)
+            val legacyExpected = storedHash.lowercase(Locale.ROOT).toByteArray(Charsets.UTF_8)
+            MessageDigest.isEqual(legacyActual, legacyExpected)
+        }
+    }
+
+    private fun derivePbkdf2(rawPin: String, salt: ByteArray, iterations: Int): ByteArray {
+        val spec = PBEKeySpec(rawPin.toCharArray(), salt, iterations, 256)
+        return try {
+            SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        } finally {
+            spec.clearPassword()
+        }
+    }
+
+    private fun getLegacySha1Hash(rawPin: String): String {
         val messageDigest = MessageDigest.getInstance("SHA-1")
-        messageDigest.update(pin.toByteArray(charset("UTF-8")))
+        messageDigest.update(rawPin.toByteArray(Charsets.UTF_8))
         val digest = messageDigest.digest()
         val bigInteger = BigInteger(1, digest)
-        return String.format(Locale.getDefault(), "%0${digest.size * 2}x", bigInteger).lowercase(Locale.getDefault())
+        return String.format(Locale.ROOT, "%0${digest.size * 2}x", bigInteger).lowercase(Locale.ROOT)
+    }
+
+    private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(Locale.ROOT, it) }
+
+    private fun String.hexToBytesOrNull(): ByteArray? {
+        if (length % 2 != 0) return null
+        return try {
+            ByteArray(length / 2) { i -> substring(i * 2, i * 2 + 2).toInt(16).toByte() }
+        } catch (_: NumberFormatException) {
+            null
+        }
+    }
+
+    companion object {
+        private const val PBKDF2_PREFIX = "pbkdf2_sha256$"
+        private const val PBKDF2_ITERATIONS = 120_000
     }
 }

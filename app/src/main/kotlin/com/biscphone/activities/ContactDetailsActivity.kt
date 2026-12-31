@@ -395,7 +395,7 @@ class ContactDetailsActivity : SimpleActivity() {
             if (email.value.isNotBlank()) {
                 addInfoRow(R.drawable.ic_mail_vector, email.value, getString(com.biscphone.commons.R.string.email)) {
                     try {
-                        startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${email.value}")))
+                        startActivity(Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", email.value.trim(), null)))
                     } catch (_: Exception) {
                         copyToClipboard(email.value)
                     }
@@ -426,8 +426,22 @@ class ContactDetailsActivity : SimpleActivity() {
             if (site.isNotBlank()) {
                 addInfoRow(R.drawable.ic_info_vector, site, "Website") {
                     try {
-                        val url = if (site.startsWith("http")) site else "https://$site"
-                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        val trimmed = site.trim()
+                        val url = if (
+                            trimmed.startsWith("http://", ignoreCase = true) ||
+                            trimmed.startsWith("https://", ignoreCase = true)
+                        ) {
+                            trimmed
+                        } else {
+                            "https://$trimmed"
+                        }
+                        val parsed = Uri.parse(url)
+                        val scheme = parsed.scheme?.lowercase()
+                        if ((scheme == "http" || scheme == "https") && !parsed.host.isNullOrBlank()) {
+                            startActivity(Intent(Intent.ACTION_VIEW, parsed))
+                        } else {
+                            copyToClipboard(site)
+                        }
                     } catch (_: Exception) {
                         copyToClipboard(site)
                     }

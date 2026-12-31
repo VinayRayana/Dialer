@@ -6,15 +6,57 @@ import androidx.core.content.res.ResourcesCompat
 import com.biscphone.commons.R
 import com.biscphone.commons.extensions.baseConfig
 import com.biscphone.commons.extensions.ensureFontPresentLocally
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 
 /**
  * Helper for loading and caching custom fonts.
  */
 object FontHelper {
+    const val MAX_FONT_FILE_BYTES = 15 * 1024 * 1024 // 15 MB cap
+
     private var cachedTypeface: Typeface? = null
     private var cachedFontType: Int = -1
     private var cachedFontFileName: String = ""
+
+    fun sanitizeFontFileName(rawName: String): String? {
+        val baseName = rawName
+            .substringAfterLast('/')
+            .substringAfterLast('\\')
+            .trim()
+        if (baseName.isEmpty() || baseName.length > 128) return null
+        if (baseName == "." || baseName == ".." || baseName.contains("..")) return null
+        if (baseName.any { it == '/' || it == '\\' || it == '\u0000' || it.isISOControl() }) return null
+        val lower = baseName.lowercase()
+        if (!lower.endsWith(".ttf") && !lower.endsWith(".otf")) return null
+        return baseName
+    }
+
+    fun resolveSafeFontFile(context: Context, fileName: String): File? {
+        val safeName = sanitizeFontFileName(fileName) ?: return null
+        return try {
+            val fontsDir = getFontsDir(context).canonicalFile
+            val candidate = File(fontsDir, safeName).canonicalFile
+            if (candidate.parentFile == fontsDir) candidate else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun readBoundedBytes(input: InputStream, maxBytes: Int = MAX_FONT_FILE_BYTES): ByteArray? {
+        val buffer = ByteArray(8192)
+        val out = ByteArrayOutputStream()
+        var total = 0
+        while (true) {
+            val read = input.read(buffer)
+            if (read == -1) break
+            total += read
+            if (total > maxBytes) return null
+            out.write(buffer, 0, read)
+        }
+        return out.toByteArray()
+    }
 
     fun getTypeface(
         context: Context,
@@ -59,10 +101,10 @@ object FontHelper {
     }
 
     private fun loadCustomFont(context: Context, fileName: String): Typeface {
-        if (fileName.isEmpty()) return loadBundledBiscFont(context)
-        val fontFile = File(getFontsDir(context), fileName)
+        val safeName = sanitizeFontFileName(fileName) ?: return loadBundledBiscFont(context)
+        val fontFile = resolveSafeFontFile(context, safeName) ?: return loadBundledBiscFont(context)
         if (!fontFile.exists()) {
-            context.ensureFontPresentLocally(fileName)
+            context.ensureFontPresentLocally(safeName)
         }
 
         return try {
@@ -85,8 +127,9 @@ object FontHelper {
     }
 
     fun saveFontData(context: Context, fontData: ByteArray, fileName: String): Boolean {
+        if (fontData.isEmpty() || fontData.size > MAX_FONT_FILE_BYTES) return false
         return try {
-            val fontFile = File(getFontsDir(context), fileName)
+            val fontFile = resolveSafeFontFile(context, fileName) ?: return false
             fontFile.writeBytes(fontData)
             true
         } catch (_: Exception) {
@@ -95,12 +138,8 @@ object FontHelper {
     }
 
     fun getFontData(context: Context, fileName: String): ByteArray? {
-        if (fileName.isEmpty()) {
-            return null
-        }
-
         return try {
-            val fontFile = File(getFontsDir(context), fileName)
+            val fontFile = resolveSafeFontFile(context, fileName) ?: return null
             if (fontFile.exists()) fontFile.readBytes() else null
         } catch (_: Exception) {
             null
@@ -109,7 +148,7 @@ object FontHelper {
 
     fun deleteFont(context: Context, fileName: String): Boolean {
         return try {
-            val fontFile = File(getFontsDir(context), fileName)
+            val fontFile = resolveSafeFontFile(context, fileName) ?: return false
             if (fontFile.exists()) fontFile.delete() else true
         } catch (_: Exception) {
             false

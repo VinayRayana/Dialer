@@ -189,8 +189,8 @@ fun Context.syncGlobalConfig(callback: (() -> Unit)? = null) {
 
 private fun Context.validateFontSettings() {
     if (baseConfig.fontType == FONT_TYPE_CUSTOM) {
-        val fontFile = File(FontHelper.getFontsDir(this), baseConfig.fontName)
-        if (baseConfig.fontName.isEmpty() || !fontFile.exists()) {
+        val fontFile = FontHelper.resolveSafeFontFile(this, baseConfig.fontName)
+        if (fontFile == null || !fontFile.exists()) {
             baseConfig.fontType = com.biscphone.commons.helpers.FONT_TYPE_BISCPHONE
             baseConfig.fontName = ""
             FontHelper.clearCache()
@@ -199,7 +199,8 @@ private fun Context.validateFontSettings() {
 }
 
 fun Context.withGlobalConfig(callback: (globalConfig: GlobalConfig?) -> Unit) {
-    if (!isThankYouInstalled()) {
+    val authority = MyContentProvider.MY_CONTENT_URI.authority.orEmpty()
+    if (!isThankYouInstalled() || !isTrustedProviderAuthority(authority)) {
         callback(null)
     } else {
         val cursorLoader = getMyContentProviderCursorLoader()
@@ -210,6 +211,8 @@ fun Context.withGlobalConfig(callback: (globalConfig: GlobalConfig?) -> Unit) {
 }
 
 fun Context.getGlobalConfig(cursorLoader: CursorLoader): GlobalConfig? {
+    val authority = MyContentProvider.MY_CONTENT_URI.authority.orEmpty()
+    if (!isTrustedProviderAuthority(authority)) return null
     val cursor = cursorLoader.loadInBackground()
     cursor?.use {
         if (cursor.moveToFirst()) {
@@ -234,20 +237,23 @@ fun Context.getGlobalConfig(cursorLoader: CursorLoader): GlobalConfig? {
 }
 
 fun Context.ensureFontPresentLocally(fontName: String): Boolean {
-    if (fontName.isEmpty()) return false
-    val localFile = File(FontHelper.getFontsDir(this), fontName)
+    val safeName = FontHelper.sanitizeFontFileName(fontName) ?: return false
+    val localFile = FontHelper.resolveSafeFontFile(this, safeName) ?: return false
     if (localFile.exists()) return true
 
+    val authority = MyContentProvider.FONTS_URI.authority.orEmpty()
+    if (!isTrustedProviderAuthority(authority)) return false
+
     val fontUri = MyContentProvider.FONTS_URI.buildUpon()
-        .appendPath(fontName)
+        .appendPath(safeName)
         .build()
 
     return try {
-        contentResolver.openInputStream(fontUri)?.use { input ->
-            localFile.outputStream().use { output ->
-                input.copyTo(output)
-            }
-        } != null
+        val bytes = contentResolver.openInputStream(fontUri)?.use { input ->
+            FontHelper.readBoundedBytes(input)
+        } ?: return false
+        localFile.writeBytes(bytes)
+        true
     } catch (_: Exception) {
         false
     }
